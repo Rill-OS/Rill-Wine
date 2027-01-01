@@ -48,8 +48,13 @@ Raw `XGetImage` BGRA pixels at `x=272`:
 | Rill-Wine `11.23` stripped (XWayland) | `docs/screenshots/capcut-94-installer.png` | Solid opaque black `RGB(0,0,0,255)` |
 | Rill-Wine `11.23` stripped (**Native Wayland**) | `docs/screenshots/capcut-94-wine-wayland.png` | **Completely transparent** (background readable through it) |
 
-## Minimal Reproducer
-Standalone Win32 test added at [`benchmarks/win32_layered_alpha_test.c`](../benchmarks/win32_layered_alpha_test.c). It creates a single `400×300` `WS_EX_LAYERED` window via `UpdateLayeredWindow` (`ULW_ALPHA`) where `y=0..149` is opaque `0xFF1B1B1C` and `y=150..299` is `0x00000000`.
+## Minimal Reproducers
+1. **Win32 reproducer**: [`benchmarks/win32_layered_alpha_test.c`](../benchmarks/win32_layered_alpha_test.c) — creates a single `400×300` `WS_EX_LAYERED` window via `UpdateLayeredWindow` (`ULW_ALPHA`) where `y=0..149` is opaque `0xFF1B1B1C` and `y=150..299` is `0x00000000`.
+   - On XWayland (`winex11.drv`): `top=(27,27,28,255)`, `bottom=(0,0,0,255)` (opaque black box).
+   - On Native Wayland (`winewayland.drv`): [`repro-layered-alpha-wayland.png`](screenshots/repro-layered-alpha-wayland.png) — bottom half is **transparent** (underlying IDE sidebar and wallpaper strip visible right through it).
+2. **Native X11 ARGB reproducer (no Wine)**: [`benchmarks/x11_argb_alpha_test.c`](../benchmarks/x11_argb_alpha_test.c) — creates a `400×300` `depth=32` `TrueColor` ARGB X11 window directly via `XCreateWindow` + `XPutImage`.
+   - Tiled on Hyprland XWayland (`floating=false`): [`native-x11-argb-hyprland.png`](screenshots/native-x11-argb-hyprland.png) — bottom half is **completely transparent** (cat wallpaper clearly visible).
+   - Floating (`PMinSize|PMaxSize` equal, `floating=true`) on Hyprland XWayland at `(2760,560)`: desktop background at `(2760,810)` was `(22,22,22,255)`; native X11 ARGB bottom pixel rendered `(16,16,16,255)` (consistent with Hyprland's drop-shadow/backing darkening on floating XWayland windows rather than Wine's `A=0` write).
 
 ## Requirements for Rill-Compositor
 No Wine patch is required for this specific black region bug. To ensure Windows applications using `WS_EX_LAYERED` / `UpdateLayeredWindow` render properly without black boxes, **Rill-Compositor** must:
