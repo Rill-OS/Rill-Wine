@@ -73,6 +73,21 @@ Covers: `opaque`, `transparent`, `partial`, `geometry_preserved`, `semitranspare
 | `baseline` (Native Wayland) | `TOTAL_FAILS=0` | `42.09 ms` (`0.702 ms/frame`) | — |
 | `layered` (Native Wayland) | `TOTAL_FAILS=0` | `56.31 ms` (`0.939 ms/frame`) | `+0.237 ms/frame` |
 
+## Rill-Compositor Acceptance Test
+Before shipping XWayland/Wayland layered-window support in **Rill-Compositor**, the following acceptance test must pass without Wine patches or per-app window rules:
+
+1. **Test inputs**:
+   - Real app: `CapCut 9.4.0.4015.exe` (`WS_EX_CONTROLPARENT | WS_EX_LAYERED`, `544×481`, `depth=32`).
+   - Synthetic Win32: [`benchmarks/win32_layered_alpha_test.c`](../benchmarks/win32_layered_alpha_test.c).
+   - Native X11 (no Wine): [`benchmarks/x11_argb_alpha_test.c`](../benchmarks/x11_argb_alpha_test.c).
+2. **Expected results (matching native Xorg + Openbox + Picom)**:
+   - Over a solid `#00b4d8` cyan background, all `A=0` pixels render as exact `(0,180,216)` with **zero** black fill.
+   - No rectangular border, rounding clip, or drop shadow is drawn around `A=0` pixels.
+   - Rounded dialog corners match the client's `A` channel smoothly.
+   - Toggling CapCut's `More ∨` / `More ^` section expands/collapses cleanly inside the same `544×481` surface with zero artifacts.
+   - Mouse clicks on `A=0` pixels pass through to the window behind it.
+3. **Decision**: `rill-layered-alpha-shapes` remains **inactive** (`status: "candidate"`). No further Wine modifications are planned for this compositor-side issue.
+
 ## Requirements for Rill-Compositor
 No Wine patch is required for this specific black region bug. To ensure Windows applications using `WS_EX_LAYERED` / `UpdateLayeredWindow` render properly without black boxes, **Rill-Compositor** must:
 1. **Honor per-pixel alpha on XWayland `depth=32` ARGB windows** regardless of `_NET_WM_WINDOW_TYPE` or `override_redirect=0`, compositing them as premultiplied ARGB rather than opaque XRGB.
