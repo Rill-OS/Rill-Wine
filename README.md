@@ -20,6 +20,7 @@ A clean, reproducible, upstream-first Wine patch-queue and benchmarking reposito
 - [`docs/UNIFIED_APPFS.md`](docs/UNIFIED_APPFS.md) — Unified Application Filesystem v1 (`crates/rill-appfs`): native XDG mapping, zero FUSE, reusable by `Rill-Android` and `Rill-Darling`.
 - [`docs/SHARED_RUNTIME_STORAGE.md`](docs/SHARED_RUNTIME_STORAGE.md) — Shared Runtime Storage v1 (`crates/rill-runtime-store`): immutable base environments, `FICLONE` reflinks, SHA-256 dependency cache, and isolation guarantees.
 - [`docs/GRAPHICS_COMPATIBILITY.md`](docs/GRAPHICS_COMPATIBILITY.md) — DXVK `v3.2.1`, VKD3D-Proton `v3.2`, DXVK-NVAPI `v0.9.3` integration & real RTX 3050 D3D11 benchmarks.
+- [`docs/WINDOWING_AND_COMPOSITOR.md`](docs/WINDOWING_AND_COMPOSITOR.md) — Win32 popup/windowing suite results on Hyprland & `Rill-Compositor` protocol requirements.
 - [`patches/README.md`](patches/README.md) — Patch queue layout, naming, and lifecycle rules.
 - [`licenses/PROVENANCE_POLICY.md`](licenses/PROVENANCE_POLICY.md) — License boundary and mandatory patch header trailers.
 

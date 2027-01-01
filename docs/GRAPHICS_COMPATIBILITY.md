@@ -42,6 +42,24 @@ Host GPU: **NVIDIA GeForce RTX 3050 Laptop GPU** (`0x10de:0x25a2`, driver `580.1
 | `D3D11` init | **`38.83 ms`** | `177.59 ms` (Vulkan device + pipeline init) |
 | `D3D12` init | **`185.59 ms`** | `494.11 ms` (VKD3D-Proton init) |
 
+## Sustained D3D11 v2 Benchmark (`1000` Frames × 3 Trials, Real GPU Timestamps)
+
+Raw JSON: [`benchmarks/results/d3d11-v2-sustained.json`](../benchmarks/results/d3d11-v2-sustained.json) (`rill-wine-11.23-stripped`, 30 warmup frames, all `HRESULT`s checked, `PRESENT_FAILURES=0`, `PRESENT_OCCLUDED=0`, `MAP_FAILURES=0`, `GPU_DISJOINT=0` across all 9,000 frames).
+
+1% low FPS is computed as the **mean of the slowest 1% of frames** (10 frames per 1,000-frame trial).
+
+| Profile | Trial | Avg FPS | 1% Low FPS | P50 (ms) | P95 (ms) | P99 (ms) | `GPU_TOTAL_MS` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| WineD3D (XWayland) | 1 | `656.92` | `181.17` | `1.114` | `3.564` | `4.057` | `1543.29` |
+| WineD3D (XWayland) | 2 | `697.84` | **`229.68`** | `1.065` | `3.229` | **`3.889`** | `1454.25` |
+| WineD3D (XWayland) | 3 | `674.20` | `207.31` | `1.117` | `3.249` | `3.896` | `1507.43` |
+| DXVK `3.2.1` (XWayland) | 1 | `766.45` | `62.49` | `0.641` | `3.663` | `9.362` | `1342.76` |
+| DXVK `3.2.1` (XWayland) | 2 | `841.60` | `82.93` | `0.649` | `3.238` | `5.509` | `1238.94` |
+| DXVK `3.2.1` (XWayland) | 3 | **`946.25`** | `88.45` | **`0.630`** | **`2.694`** | `5.495` | **`1098.48`** |
+| DXVK `3.2.1` (Native Wayland) | 1 | `587.18` | `66.61` | `1.278` | `4.465` | `9.387` | `1725.40` |
+| DXVK `3.2.1` (Native Wayland) | 2 | `643.53` | `75.88` | `1.157` | `3.613` | `6.701` | `1579.02` |
+| DXVK `3.2.1` (Native Wayland) | 3 | `659.05` | `72.50` | `1.283` | `3.328` | `5.789` | `1537.11` |
+
 ## Remaining Limitations (Honest Status)
 
 - **GE-Proton via UMU**: `/usr/bin/umu-run` is present, but a GE-Proton runtime download + shared commercial game/pro-app workload benchmark has not yet been executed.

@@ -1,0 +1,110 @@
+{
+  "schema_version": 2,
+  "wine_build": "rill-wine-11.23-stripped",
+  "frames_per_trial": 1000,
+  "warmup_frames": 30,
+  "profiles": [
+    {
+      "profile": "wined3d-xwayland",
+      "dxvk": false,
+      "display": "xwayland",
+      "trials": [
+        {
+          "trial": 1,
+          "rc": 0,
+          "output": [
+            "ADAPTER_VENDOR=0x8086 ADAPTER_DEVICE=0x0162 ADAPTER_VRAM_MIB=1536 ADAPTER_DESC=\"Intel(R) HD Graphics 4000\"",
+            "INIT_MS=235.58 FEATURE_LEVEL=0xb000 FRAMES=1000 RES=1280x720",
+            "AVG_FPS=656.92 LOW_1PCT_FPS=181.17 P50_MS=1.114 P95_MS=3.564 P99_MS=4.057 TOTAL_MS=1522.26 GPU_TOTAL_MS=1543.29 GPU_DISJOINT=0 PRESENT_FAILURES=0 PRESENT_OCCLUDED=0 MAP_FAILURES=0"
+          ]
+        },
+        {
+          "trial": 2,
+          "rc": 0,
+          "output": [
+            "ADAPTER_VENDOR=0x8086 ADAPTER_DEVICE=0x0162 ADAPTER_VRAM_MIB=1536 ADAPTER_DESC=\"Intel(R) HD Graphics 4000\"",
+            "INIT_MS=198.92 FEATURE_LEVEL=0xb000 FRAMES=1000 RES=1280x720",
+            "AVG_FPS=697.84 LOW_1PCT_FPS=229.68 P50_MS=1.065 P95_MS=3.229 P99_MS=3.889 TOTAL_MS=1432.99 GPU_TOTAL_MS=1454.25 GPU_DISJOINT=0 PRESENT_FAILURES=0 PRESENT_OCCLUDED=0 MAP_FAILURES=0"
+          ]
+        },
+        {
+          "trial": 3,
+          "rc": 0,
+          "output": [
+            "ADAPTER_VENDOR=0x8086 ADAPTER_DEVICE=0x0162 ADAPTER_VRAM_MIB=1536 ADAPTER_DESC=\"Intel(R) HD Graphics 4000\"",
+            "INIT_MS=214.60 FEATURE_LEVEL=0xb000 FRAMES=1000 RES=1280x720",
+            "AVG_FPS=674.20 LOW_1PCT_FPS=207.31 P50_MS=1.117 P95_MS=3.249 P99_MS=3.896 TOTAL_MS=1483.24 GPU_TOTAL_MS=1507.43 GPU_DISJOINT=0 PRESENT_FAILURES=0 PRESENT_OCCLUDED=0 MAP_FAILURES=0"
+          ]
+        }
+      ]
+    },
+    {
+      "profile": "dxvk-3.2.1-xwayland",
+      "dxvk": true,
+      "display": "xwayland",
+      "trials": [
+        {
+          "trial": 1,
+          "rc": 0,
+          "output": [
+            "ADAPTER_VENDOR=0x1002 ADAPTER_DEVICE=0x73df ADAPTER_VRAM_MIB=4064 ADAPTER_DESC=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+            "INIT_MS=305.65 FEATURE_LEVEL=0xb000 FRAMES=1000 RES=1280x720",
+            "AVG_FPS=766.45 LOW_1PCT_FPS=62.49 P50_MS=0.641 P95_MS=3.663 P99_MS=9.362 TOTAL_MS=1304.72 GPU_TOTAL_MS=1342.76 GPU_DISJOINT=0 PRESENT_FAILURES=0 PRESENT_OCCLUDED=0 MAP_FAILURES=0"
+          ]
+        },
+        {
+          "trial": 2,
+          "rc": 0,
+          "output": [
+            "ADAPTER_VENDOR=0x1002 ADAPTER_DEVICE=0x73df ADAPTER_VRAM_MIB=4064 ADAPTER_DESC=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+            "INIT_MS=296.76 FEATURE_LEVEL=0xb000 FRAMES=1000 RES=1280x720",
+            "AVG_FPS=841.60 LOW_1PCT_FPS=82.93 P50_MS=0.649 P95_MS=3.238 P99_MS=5.509 TOTAL_MS=1188.21 GPU_TOTAL_MS=1238.94 GPU_DISJOINT=0 PRESENT_FAILURES=0 PRESENT_OCCLUDED=0 MAP_FAILURES=0"
+          ]
+        },
+        {
+          "trial": 3,
+          "rc": 0,
+          "output": [
+            "ADAPTER_VENDOR=0x1002 ADAPTER_DEVICE=0x73df ADAPTER_VRAM_MIB=4064 ADAPTER_DESC=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+            "INIT_MS=302.80 FEATURE_LEVEL=0xb000 FRAMES=1000 RES=1280x720",
+            "AVG_FPS=946.25 LOW_1PCT_FPS=88.45 P50_MS=0.630 P95_MS=2.694 P99_MS=5.495 TOTAL_MS=1056.81 GPU_TOTAL_MS=1098.48 GPU_DISJOINT=0 PRESENT_FAILURES=0 PRESENT_OCCLUDED=0 MAP_FAILURES=0"
+          ]
+        }
+      ]
+    },
+    {
+      "profile": "dxvk-3.2.1-native-wayland",
+      "dxvk": true,
+      "display": "native-wayland",
+      "trials": [
+        {
+          "trial": 1,
+          "rc": 0,
+          "output": [
+            "ADAPTER_VENDOR=0x1002 ADAPTER_DEVICE=0x73df ADAPTER_VRAM_MIB=4064 ADAPTER_DESC=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+            "INIT_MS=356.15 FEATURE_LEVEL=0xb000 FRAMES=1000 RES=1280x720",
+            "AVG_FPS=587.18 LOW_1PCT_FPS=66.61 P50_MS=1.278 P95_MS=4.465 P99_MS=9.387 TOTAL_MS=1703.07 GPU_TOTAL_MS=1725.40 GPU_DISJOINT=0 PRESENT_FAILURES=0 PRESENT_OCCLUDED=0 MAP_FAILURES=0"
+          ]
+        },
+        {
+          "trial": 2,
+          "rc": 0,
+          "output": [
+            "ADAPTER_VENDOR=0x1002 ADAPTER_DEVICE=0x73df ADAPTER_VRAM_MIB=4064 ADAPTER_DESC=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+            "INIT_MS=402.68 FEATURE_LEVEL=0xb000 FRAMES=1000 RES=1280x720",
+            "AVG_FPS=643.53 LOW_1PCT_FPS=75.88 P50_MS=1.157 P95_MS=3.613 P99_MS=6.701 TOTAL_MS=1553.92 GPU_TOTAL_MS=1579.02 GPU_DISJOINT=0 PRESENT_FAILURES=0 PRESENT_OCCLUDED=0 MAP_FAILURES=0"
+          ]
+        },
+        {
+          "trial": 3,
+          "rc": 0,
+          "output": [
+            "ADAPTER_VENDOR=0x1002 ADAPTER_DEVICE=0x73df ADAPTER_VRAM_MIB=4064 ADAPTER_DESC=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+            "INIT_MS=382.09 FEATURE_LEVEL=0xb000 FRAMES=1000 RES=1280x720",
+            "AVG_FPS=659.05 LOW_1PCT_FPS=72.50 P50_MS=1.283 P95_MS=3.328 P99_MS=5.789 TOTAL_MS=1517.34 GPU_TOTAL_MS=1537.11 GPU_DISJOINT=0 PRESENT_FAILURES=0 PRESENT_OCCLUDED=0 MAP_FAILURES=0"
+          ]
+        }
+      ]
+    }
+  ]
+}
