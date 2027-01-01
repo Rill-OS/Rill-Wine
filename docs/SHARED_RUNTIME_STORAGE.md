@@ -35,9 +35,39 @@ Detected automatically via [`detect_fs_capabilities`](../crates/rill-runtime-sto
 - **Filesystem**: `ext4` (`/dev/nvme0n1p6`)
 - **`FICLONE` supported**: `false`
 - **`fuse-overlayfs` installed**: `false`
-- **Active strategy**: `Copy` from pre-initialized immutable base
+- **Active strategy**: **`KernelOverlay`** (`bubblewrap 0.13.1` native `--overlay-src` / `--overlay` — **zero FUSE, zero root, zero filesystem migration**)
+- **Base keys**: Keyed by exact **`build_digest`** (not just version string), `arch`, and `deps_key`
+- **Concurrency safety**: Exclusive non-blocking `flock` per app overlay workdir (`try_acquire_overlay_lock`)
+- **Fallback policy**: On filesystems without `KernelOverlay`, `FICLONE`, or `fuse-overlayfs`, falls back to normal `DirectInit` (`wineboot --init`) instead of slow full-copy templates.
 
-## Measured Benchmark Results (1, 5, 10, 20 Environments on `ext4`)
+## Stripped Release Build Comparison
+
+| Build | Install Dir Size | Initialized Base Prefix Size |
+| --- | ---: | ---: |
+| Unstripped (`rill-wine-11.23-baseline`, `-g -O2`) | `1.9 GiB` | `1,690.9 MiB` |
+| Stripped (`rill-wine-11.23-stripped`, `--strip-debug`) | **`841 MiB`** (−56%) | **`605.6 MiB`** (−64%) |
+
+## REAL Measured Kernel OverlayFS Results (`1, 5, 10, 20` Environments on `ext4`)
+
+Raw JSON: [`benchmarks/results/kernel-overlay-real-20-envs.json`](../benchmarks/results/kernel-overlay-real-20-envs.json) (**no projections** — all 20 real environments created and measured via both `du -sk` and `statvfs` allocation delta).
+
+Conventional single `wineboot --init` on stripped build: **`11,481.33 ms`**.
+
+| Real Environments | Base + Envs (MiB) | `statvfs` Alloc Delta (MiB) | Conventional Equiv. (MiB) | Storage Saved | Total Create Time (ms) | Mean / Env (ms) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | `609.1` | `3.49` | `605.6` | — | `5.74` | `5.74` |
+| 5 | `623.1` | `17.46` | `3,028.2` | **`79.4%`** | `13.80` | `2.76` |
+| 10 | `640.6` | `34.92` | `6,056.4` | **`89.4%`** | `23.79` | `2.38` |
+| 20 | **`675.5`** | **`69.84`** | **`12,112.8`** | **`94.4%`** | **`42.03`** | **`2.10`** |
+
+**Live verification checks (all passed)**:
+- `write_in_overlay_ok: true`
+- `relaunch_persistence_ok: true`
+- `cross_app_isolation_ok: true` (base and sibling app unchanged)
+- `concurrent_4_apps_ok: true` (4 concurrent `bwrap` OverlayFS sandboxes with distinct `upper`/`work` dirs)
+- `wine_exec_in_overlay_ok: true` (`wine-11.23`)
+
+## Previous Full-Copy Fallback Benchmark (`ext4`, Unstripped)
 
 Conventional single `wineboot --init`: **`13,446.82 ms`**, base physical size: **`1,690.9 MiB`** (`st_blocks * 512`), isolation verified: **`true`**.
 

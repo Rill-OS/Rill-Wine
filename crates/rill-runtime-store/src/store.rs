@@ -37,6 +37,9 @@ pub enum StoreError {
     #[error("target environment already exists: '{0}'")]
     TargetExists(PathBuf),
 
+    #[error("overlay workdir is already locked by another active mount: '{0}'")]
+    OverlayWorkdirBusy(PathBuf),
+
     #[error("filesystem error at '{path}': {source}")]
     Io {
         path: PathBuf,
@@ -61,27 +64,28 @@ fn validate_key_part(part: &str) -> StoreResult<()> {
 }
 
 /// Canonical identifier for an immutable, pre-initialized base Wine environment.
+/// Keyed by exact build digest (not just version string), architecture, and dependency set.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BaseKey {
-    pub wine_version: String,
+    pub build_digest: String,
     pub arch: String,
     pub deps_key: String,
 }
 
 impl BaseKey {
-    pub fn new(wine_version: &str, arch: &str, deps_key: &str) -> StoreResult<Self> {
-        validate_key_part(wine_version)?;
+    pub fn new(build_digest: &str, arch: &str, deps_key: &str) -> StoreResult<Self> {
+        validate_key_part(build_digest)?;
         validate_key_part(arch)?;
         validate_key_part(deps_key)?;
         Ok(Self {
-            wine_version: wine_version.to_owned(),
+            build_digest: build_digest.to_owned(),
             arch: arch.to_owned(),
             deps_key: deps_key.to_owned(),
         })
     }
 
     pub fn dir_name(&self) -> String {
-        format!("{}__{}__{}", self.wine_version, self.arch, self.deps_key)
+        format!("{}__{}__{}", self.build_digest, self.arch, self.deps_key)
     }
 }
 

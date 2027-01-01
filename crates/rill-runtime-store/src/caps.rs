@@ -1,11 +1,15 @@
 //! Filesystem capability detection and safe clone strategy selection.
 //!
-//! Shared writable hardlinks are intentionally NEVER used because any in-place
-//! write would silently corrupt sibling environments and the immutable base.
+//! Priority order (NEVER uses shared writable hardlinks):
+//! 1. `KernelOverlay` — native Bubblewrap `--overlay-src`/`--overlay` (zero FUSE, zero root)
+//! 2. `Reflink` — Linux `FICLONE` CoW extents (Btrfs, XFS reflink, bcachefs)
+//! 3. `UnprivilegedOverlay` — `fuse-overlayfs` if available
+//! 4. `DirectInit` — normal Wine initialization when no actual sharing exists
 
 use std::fs::{self, OpenOptions};
 use std::os::unix::io::AsRawFd;
 use std::path::Path;
+use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 
@@ -17,11 +21,15 @@ const FICLONE: libc::c_ulong = 0x4004_9409;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CloneStrategy {
+    /// Kernel-native unprivileged OverlayFS via Bubblewrap `--overlay-src` / `--overlay`.
+    KernelOverlay,
     /// Per-file copy-on-write clone via Linux `FICLONE` ioctl (Btrfs, XFS reflink, bcachefs).
     Reflink,
     /// Unprivileged FUSE overlay (`fuse-overlayfs`) when installed; never requires root.
     UnprivilegedOverlay,
-    /// Reliable full copy from the pre-initialized immutable base (e.g. `ext4`, `tmpfs`).
+    /// Normal per-app Wine initialization when the filesystem has no real sharing support.
+    DirectInit,
+    /// Explicit full copy from a pre-initialized base (opt-in / test utility).
     Copy,
 }
 
@@ -29,13 +37,83 @@ pub enum CloneStrategy {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FsCapabilities {
     pub fs_type: String,
+    pub bwrap_version: Option<String>,
+    pub supports_kernel_overlay: bool,
     pub supports_ficlone: bool,
     pub fuse_overlayfs_available: bool,
     pub recommended_strategy: CloneStrategy,
 }
 
-/// Probes whether `dir` supports `FICLONE` copy-on-write reflinks by testing on
-/// two tiny temporary files inside `dir` and removing them immediately.
+/// Detects the installed `bwrap` version string, if present on `PATH`.
+pub fn detect_bwrap_version() -> Option<String> {
+    let out = Command::new("bwrap").arg("--version").output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    (!text.is_empty()).then_some(text)
+}
+
+/// Probes kernel-supported unprivileged OverlayFS via `bwrap --overlay-src --overlay`
+/// directly on `dir` (same filesystem as real upper/work directories).
+pub fn probe_bwrap_overlay(dir: &Path) -> bool {
+    if fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let pid = std::process::id();
+    let probe_root = dir.join(format!(".rill-ovl-probe-{pid}"));
+    let lower = probe_root.join("lower");
+    let upper = probe_root.join("upper");
+    let work = probe_root.join("work");
+    let merged = probe_root.join("merged");
+
+    let ok = (|| -> bool {
+        if fs::create_dir_all(&lower).is_err()
+            || fs::create_dir_all(&upper).is_err()
+            || fs::create_dir_all(&work).is_err()
+            || fs::create_dir_all(&merged).is_err()
+        {
+            return false;
+        }
+        if fs::write(lower.join("check"), b"ok").is_err() {
+            return false;
+        }
+        let status = Command::new("bwrap")
+            .args([
+                "--ro-bind",
+                "/usr",
+                "/usr",
+                "--symlink",
+                "usr/bin",
+                "/bin",
+                "--symlink",
+                "usr/lib",
+                "/lib",
+                "--symlink",
+                "usr/lib",
+                "/lib64",
+                "--overlay-src",
+            ])
+            .arg(&lower)
+            .arg("--overlay")
+            .arg(&upper)
+            .arg(&work)
+            .arg(&merged)
+            .args(["--", "/bin/sh", "-c"])
+            .arg(format!(
+                "test \"$(cat '{}/check')\" = ok && echo w > '{}/w'",
+                merged.display(),
+                merged.display()
+            ))
+            .status();
+        matches!(status, Ok(s) if s.success()) && upper.join("w").is_file()
+    })();
+
+    let _ = fs::remove_dir_all(&probe_root);
+    ok
+}
+
+/// Probes whether `dir` supports `FICLONE` copy-on-write reflinks.
 #[cfg(target_os = "linux")]
 pub fn probe_ficlone(dir: &Path) -> bool {
     if fs::create_dir_all(dir).is_err() {
@@ -104,7 +182,6 @@ fn detect_fs_type_name(dir: &Path) -> String {
             return "unknown".to_owned();
         };
         let mut st: libc::statfs = unsafe { std::mem::zeroed() };
-        // SAFETY: cpath is NUL-terminated and st is valid writable memory.
         if unsafe { libc::statfs(cpath.as_ptr(), &mut st) } == 0 {
             return match st.f_type as u64 {
                 0x9123_683e => "btrfs".to_owned(),
@@ -127,22 +204,30 @@ fn fuse_overlayfs_on_path() -> bool {
     std::env::split_paths(&path_var).any(|p| p.join("fuse-overlayfs").is_file())
 }
 
-/// Detects actual filesystem capabilities and selects the safest fast strategy.
-/// Never recommends shared writable hardlinks.
+/// Detects actual filesystem and Bubblewrap capabilities and selects the safest
+/// real sharing strategy. Falls back to `DirectInit` when no real sharing exists.
 pub fn detect_fs_capabilities(dir: &Path) -> FsCapabilities {
     let _ = fs::create_dir_all(dir);
     let fs_type = detect_fs_type_name(dir);
+    let bwrap_version = detect_bwrap_version();
+    let supports_kernel_overlay = bwrap_version.is_some() && probe_bwrap_overlay(dir);
     let supports_ficlone = probe_ficlone(dir);
     let fuse_overlayfs_available = fuse_overlayfs_on_path();
-    let recommended_strategy = if supports_ficlone {
+
+    let recommended_strategy = if supports_kernel_overlay {
+        CloneStrategy::KernelOverlay
+    } else if supports_ficlone {
         CloneStrategy::Reflink
     } else if fuse_overlayfs_available {
         CloneStrategy::UnprivilegedOverlay
     } else {
-        CloneStrategy::Copy
+        CloneStrategy::DirectInit
     };
+
     FsCapabilities {
         fs_type,
+        bwrap_version,
+        supports_kernel_overlay,
         supports_ficlone,
         fuse_overlayfs_available,
         recommended_strategy,

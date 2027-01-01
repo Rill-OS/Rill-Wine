@@ -2,8 +2,9 @@ use std::fs;
 use std::sync::{Arc, Mutex};
 
 use rill_runtime_store::{
-    BaseKey, DependencyCache, DependencyKind, DependencySpec, EventSink, RuntimeStore, SetupEvent,
-    detect_fs_capabilities, measure_physical_bytes,
+    BaseKey, CloneStrategy, DependencyCache, DependencyKind, DependencySpec, EventSink,
+    RuntimeStore, SetupEvent, detect_fs_capabilities, measure_physical_bytes,
+    prepare_overlay_prefix, try_acquire_overlay_lock,
 };
 use sha2::{Digest, Sha256};
 use tempfile::tempdir;
@@ -113,4 +114,96 @@ fn cleanup_removes_stale_staging_dirs() {
     let removed = store.cleanup_stale_staging(&sink).unwrap();
     assert_eq!(removed, 1);
     assert!(!stale.exists());
+}
+
+#[test]
+fn kernel_overlay_lock_isolation_and_persistence() {
+    let tmp = tempdir().unwrap();
+    let caps = detect_fs_capabilities(tmp.path());
+    if !caps.supports_kernel_overlay {
+        return;
+    }
+    assert_eq!(caps.recommended_strategy, CloneStrategy::KernelOverlay);
+
+    let base = tmp.path().join("base");
+    fs::create_dir_all(base.join("drive_c/windows/system32")).unwrap();
+    fs::write(base.join("drive_c/windows/system32/shared.txt"), b"from-base").unwrap();
+    fs::write(base.join("user.reg"), b"base-reg").unwrap();
+
+    let app_a = tmp.path().join("app_a");
+    let app_b = tmp.path().join("app_b");
+    let spec_a = prepare_overlay_prefix(&base, &app_a).unwrap();
+    let spec_b = prepare_overlay_prefix(&base, &app_b).unwrap();
+
+    // Exclusive lock prevents two concurrent mounts from sharing the same work_dir
+    let lock_a = try_acquire_overlay_lock(&app_a.join(".rill-overlay")).unwrap();
+    assert!(try_acquire_overlay_lock(&app_a.join(".rill-overlay")).is_err());
+    drop(lock_a);
+    assert!(try_acquire_overlay_lock(&app_a.join(".rill-overlay")).is_ok());
+
+    // Run bwrap kernel OverlayFS for app_a, mutate shared.txt, verify app_b & base unchanged
+    let mut cmd = std::process::Command::new("bwrap");
+    cmd.args([
+        "--ro-bind", "/usr", "/usr",
+        "--symlink", "usr/bin", "/bin",
+        "--symlink", "usr/lib", "/lib",
+        "--symlink", "usr/lib", "/lib64",
+    ]);
+    cmd.args(spec_a.to_bwrap_args());
+    cmd.args([
+        "--",
+        "/bin/sh",
+        "-c",
+        &format!(
+            "echo modified-by-a > '{}/system32/shared.txt'",
+            spec_a.merged_target.display()
+        ),
+    ]);
+    assert!(cmd.status().unwrap().success());
+
+    assert_eq!(fs::read(base.join("drive_c/windows/system32/shared.txt")).unwrap(), b"from-base");
+    assert_eq!(
+        fs::read_to_string(spec_a.upper_dir.join("system32/shared.txt")).unwrap().trim(),
+        "modified-by-a"
+    );
+
+    // Relaunch app_a: mutation persists
+    let mut cmd2 = std::process::Command::new("bwrap");
+    cmd2.args([
+        "--ro-bind", "/usr", "/usr",
+        "--symlink", "usr/bin", "/bin",
+        "--symlink", "usr/lib", "/lib",
+        "--symlink", "usr/lib", "/lib64",
+    ]);
+    cmd2.args(spec_a.to_bwrap_args());
+    cmd2.args([
+        "--",
+        "/bin/sh",
+        "-c",
+        &format!(
+            "test \"$(cat '{}/system32/shared.txt')\" = modified-by-a",
+            spec_a.merged_target.display()
+        ),
+    ]);
+    assert!(cmd2.status().unwrap().success());
+
+    // Launch app_b: still sees untouched base
+    let mut cmd_b = std::process::Command::new("bwrap");
+    cmd_b.args([
+        "--ro-bind", "/usr", "/usr",
+        "--symlink", "usr/bin", "/bin",
+        "--symlink", "usr/lib", "/lib",
+        "--symlink", "usr/lib", "/lib64",
+    ]);
+    cmd_b.args(spec_b.to_bwrap_args());
+    cmd_b.args([
+        "--",
+        "/bin/sh",
+        "-c",
+        &format!(
+            "test \"$(cat '{}/system32/shared.txt')\" = from-base",
+            spec_b.merged_target.display()
+        ),
+    ]);
+    assert!(cmd_b.status().unwrap().success());
 }
