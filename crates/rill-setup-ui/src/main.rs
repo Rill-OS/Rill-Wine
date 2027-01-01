@@ -315,7 +315,8 @@ fn main() -> glib::ExitCode {
         .application_id("org.rillos.WineSetup")
         .build();
     app.connect_activate(build_ui);
-    app.run()
+    // Pass only program name to GTK so our custom --events-file flag is not rejected.
+    app.run_with_args(&["rill-wine-setup"])
 }
 
 #[cfg(test)]

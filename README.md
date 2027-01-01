@@ -22,6 +22,7 @@ A clean, reproducible, upstream-first Wine patch-queue and benchmarking reposito
 - [`docs/GRAPHICS_COMPATIBILITY.md`](docs/GRAPHICS_COMPATIBILITY.md) — DXVK `v3.2.1`, VKD3D-Proton `v3.2`, DXVK-NVAPI `v0.9.3` integration & real RTX 3050 D3D11 benchmarks.
 - [`docs/WINDOWING_AND_COMPOSITOR.md`](docs/WINDOWING_AND_COMPOSITOR.md) — Win32 popup/windowing suite results on Hyprland & `Rill-Compositor` protocol requirements.
 - [`docs/NATIVE_SETUP_UI.md`](docs/NATIVE_SETUP_UI.md) — Independent GTK4/libadwaita native setup UI helper (`crates/rill-setup-ui`) driven by real `SetupEvent` JSON streams.
+- [`docs/NOTEPADPP_E2E.md`](docs/NOTEPADPP_E2E.md) — Real end-to-end official Notepad++ `v8.9.9.1` installation, `Rill-Bridge` sandbox launch, XDG config persistence, safe purge, and screenshots.
 - [`patches/README.md`](patches/README.md) — Patch queue layout, naming, and lifecycle rules.
 - [`licenses/PROVENANCE_POLICY.md`](licenses/PROVENANCE_POLICY.md) — License boundary and mandatory patch header trailers.
 
