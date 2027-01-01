@@ -3,6 +3,7 @@
 upstream/
 build/
 worktrees/
+target/
 
 # Benchmark scratch prefixes and raw logs
 benchmarks/prefix/

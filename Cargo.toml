@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/rill-appfs"]
+resolver = "2"

@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "runner": "build/install/rill-wine-11.23-baseline/bin/wine",
+  "conventional": {
+    "mode": "conventional",
+    "init_ms": 11883.39,
+    "prefix_size_kb": 1730712,
+    "linux_doc_visible": null,
+    "linux_settings_persisted": null,
+    "x64_output": [
+      "KNOWN[Documents]=C:\\users\\aloo\\Documents",
+      "KNOWN[Downloads]=C:\\users\\aloo\\Downloads",
+      "KNOWN[Desktop]=C:\\users\\aloo\\Desktop",
+      "KNOWN[Pictures]=C:\\users\\aloo\\Pictures",
+      "KNOWN[Videos]=C:\\users\\aloo\\Videos",
+      "KNOWN[Music]=C:\\users\\aloo\\Music",
+      "KNOWN[RoamingAppData]=C:\\users\\aloo\\AppData\\Roaming",
+      "CSIDL_PERSONAL=C:\\users\\aloo\\Documents",
+      "DOC_ROUNDTRIP=OK bytes=24 write_50x_ms=9.45",
+      "APPDATA_SETTINGS=OK bytes=20"
+    ],
+    "x86_wow64_output": [
+      "KNOWN[Documents]=C:\\users\\aloo\\Documents",
+      "KNOWN[Downloads]=C:\\users\\aloo\\Downloads",
+      "KNOWN[Desktop]=C:\\users\\aloo\\Desktop",
+      "KNOWN[Pictures]=C:\\users\\aloo\\Pictures",
+      "KNOWN[Videos]=C:\\users\\aloo\\Videos",
+      "KNOWN[Music]=C:\\users\\aloo\\Music",
+      "KNOWN[RoamingAppData]=C:\\users\\aloo\\AppData\\Roaming",
+      "CSIDL_PERSONAL=C:\\users\\aloo\\Documents",
+      "DOC_ROUNDTRIP=OK bytes=24 write_50x_ms=4.96",
+      "APPDATA_SETTINGS=OK bytes=20"
+    ]
+  },
+  "unified_appfs_v1": {
+    "mode": "unified",
+    "init_ms": 11876.73,
+    "prefix_size_kb": 1730708,
+    "linux_doc_visible": true,
+    "linux_settings_persisted": true,
+    "x64_output": [
+      "KNOWN[Documents]=C:\\users\\aloo\\Documents",
+      "KNOWN[Downloads]=C:\\users\\aloo\\Downloads",
+      "KNOWN[Desktop]=C:\\users\\aloo\\Desktop",
+      "KNOWN[Pictures]=C:\\users\\aloo\\Pictures",
+      "KNOWN[Videos]=C:\\users\\aloo\\Videos",
+      "KNOWN[Music]=C:\\users\\aloo\\Music",
+      "KNOWN[RoamingAppData]=C:\\users\\aloo\\AppData\\Roaming",
+      "CSIDL_PERSONAL=C:\\users\\aloo\\Documents",
+      "DOC_ROUNDTRIP=OK bytes=24 write_50x_ms=1.53",
+      "APPDATA_SETTINGS=OK bytes=20"
+    ],
+    "x86_wow64_output": [
+      "KNOWN[Documents]=C:\\users\\aloo\\Documents",
+      "KNOWN[Downloads]=C:\\users\\aloo\\Downloads",
+      "KNOWN[Desktop]=C:\\users\\aloo\\Desktop",
+      "KNOWN[Pictures]=C:\\users\\aloo\\Pictures",
+      "KNOWN[Videos]=C:\\users\\aloo\\Videos",
+      "KNOWN[Music]=C:\\users\\aloo\\Music",
+      "KNOWN[RoamingAppData]=C:\\users\\aloo\\AppData\\Roaming",
+      "CSIDL_PERSONAL=C:\\users\\aloo\\Documents",
+      "DOC_ROUNDTRIP=OK bytes=24 write_50x_ms=3.42",
+      "APPDATA_SETTINGS=OK bytes=20"
+    ]
+  }
+}

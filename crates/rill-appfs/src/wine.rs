@@ -1,0 +1,182 @@
+//! Wine profile projection layer (zero FUSE, preserves system.reg / drive_c/windows).
+//!
+//! Projects explicitly granted `user://` directories and native XDG `app://`
+//! directories into `drive_c/users/<wine_user>/` via symlinks and generates the
+//! matching `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders`
+//! registry fragment.
+
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::model::{AppLayout, GrantSet, LogicalRoot, UserDirs};
+use crate::security::{AppFsError, AppFsResult};
+
+/// Mapping of a single Windows profile folder to its native host directory.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WineProfileMapping {
+    pub windows_relative: String,
+    pub host_target: PathBuf,
+    pub read_only: bool,
+}
+
+/// Ensures `link_path` is a symlink pointing to `target`, NEVER deleting a
+/// non-empty real user directory that might contain existing personal files.
+fn ensure_safe_symlink(link_path: &Path, target: &Path) -> AppFsResult<()> {
+    if let Some(parent) = link_path.parent() {
+        fs::create_dir_all(parent).map_err(|source| AppFsError::Io {
+            path: parent.to_path_buf(),
+            source,
+        })?;
+    }
+
+    match fs::symlink_metadata(link_path) {
+        Ok(meta) if meta.file_type().is_symlink() => {
+            if let Ok(existing) = fs::read_link(link_path)
+                && existing == target
+            {
+                return Ok(());
+            }
+            fs::remove_file(link_path).map_err(|source| AppFsError::Io {
+                path: link_path.to_path_buf(),
+                source,
+            })?;
+        }
+        Ok(meta) if meta.is_dir() => {
+            let mut entries = fs::read_dir(link_path).map_err(|source| AppFsError::Io {
+                path: link_path.to_path_buf(),
+                source,
+            })?;
+            if entries.next().is_some() {
+                return Err(AppFsError::ExistingUserDataPreserved(
+                    link_path.to_path_buf(),
+                ));
+            }
+            fs::remove_dir(link_path).map_err(|source| AppFsError::Io {
+                path: link_path.to_path_buf(),
+                source,
+            })?;
+        }
+        Ok(_) => {
+            return Err(AppFsError::ExistingUserDataPreserved(
+                link_path.to_path_buf(),
+            ));
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(source) => {
+            return Err(AppFsError::Io {
+                path: link_path.to_path_buf(),
+                source,
+            });
+        }
+    }
+
+    symlink(target, link_path).map_err(|source| AppFsError::Io {
+        path: link_path.to_path_buf(),
+        source,
+    })
+}
+
+/// Projects `app://` and explicitly granted `user://` directories into a Wine
+/// prefix's `drive_c/users/<wine_user>/` without touching `system.reg`,
+/// `user.reg`, or `drive_c/windows`.
+pub fn apply_wine_user_layout(
+    layout: &AppLayout,
+    user_dirs: &UserDirs,
+    grants: &GrantSet,
+    wine_user: &str,
+) -> AppFsResult<Vec<WineProfileMapping>> {
+    if wine_user.is_empty()
+        || wine_user.contains('/')
+        || wine_user.contains('\\')
+        || wine_user == ".."
+    {
+        return Err(AppFsError::InvalidAppId(wine_user.to_owned()));
+    }
+
+    // Create managed app dirs (never touch or create unapproved personal user dirs).
+    for dir in [&layout.data_dir, &layout.config_dir, &layout.cache_dir] {
+        fs::create_dir_all(dir).map_err(|source| AppFsError::Io {
+            path: dir.clone(),
+            source,
+        })?;
+    }
+
+    let profile_dir = layout
+        .runtime_compat_dir
+        .join("drive_c")
+        .join("users")
+        .join(wine_user);
+    fs::create_dir_all(&profile_dir).map_err(|source| AppFsError::Io {
+        path: profile_dir.clone(),
+        source,
+    })?;
+
+    let mut mappings = Vec::new();
+
+    // Always project AppData/Roaming -> app://data/, AppData/Local/cache -> app://cache/,
+    // AppData/Local/config -> app://config/ (supports hardcoded AppData paths!).
+    let app_pairs = [
+        ("AppData/Roaming", &layout.data_dir),
+        ("AppData/Local/RillConfig", &layout.config_dir),
+        ("AppData/Local/Temp", &layout.cache_dir),
+    ];
+    for (rel, target) in app_pairs {
+        ensure_safe_symlink(&profile_dir.join(rel), target)?;
+        mappings.push(WineProfileMapping {
+            windows_relative: rel.to_owned(),
+            host_target: target.clone(),
+            read_only: false,
+        });
+    }
+
+    // Project ONLY explicitly granted user:// directories.
+    let user_pairs = [
+        (LogicalRoot::UserDocuments, "Documents"),
+        (LogicalRoot::UserDownloads, "Downloads"),
+        (LogicalRoot::UserDesktop, "Desktop"),
+        (LogicalRoot::UserPictures, "Pictures"),
+        (LogicalRoot::UserVideos, "Videos"),
+        (LogicalRoot::UserMusic, "Music"),
+    ];
+    for (root, win_rel) in user_pairs {
+        let Some(read_only) = grants.access_for(root) else {
+            continue;
+        };
+        let Some(host_target) = user_dirs.path_for(root) else {
+            continue;
+        };
+        if host_target == &user_dirs.home {
+            return Err(AppFsError::UnrestrictedHomeRejected(host_target.clone()));
+        }
+        ensure_safe_symlink(&profile_dir.join(win_rel), host_target)?;
+        mappings.push(WineProfileMapping {
+            windows_relative: win_rel.to_owned(),
+            host_target: host_target.clone(),
+            read_only,
+        });
+    }
+
+    Ok(mappings)
+}
+
+/// Renders a Windows `.reg` snippet aligning `User Shell Folders` with the
+/// projected profile directory so known-folder APIs and legacy registry readers
+/// agree with direct `C:\users\<user>\...` access.
+pub fn render_user_shell_folders_reg(wine_user: &str) -> String {
+    format!(
+        "Windows Registry Editor Version 5.00\r\n\r\n\
+         [HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders]\r\n\
+         \"AppData\"=\"C:\\\\users\\\\{u}\\\\AppData\\\\Roaming\"\r\n\
+         \"Local AppData\"=\"C:\\\\users\\\\{u}\\\\AppData\\\\Local\"\r\n\
+         \"Personal\"=\"C:\\\\users\\\\{u}\\\\Documents\"\r\n\
+         \"Desktop\"=\"C:\\\\users\\\\{u}\\\\Desktop\"\r\n\
+         \"My Pictures\"=\"C:\\\\users\\\\{u}\\\\Pictures\"\r\n\
+         \"My Video\"=\"C:\\\\users\\\\{u}\\\\Videos\"\r\n\
+         \"My Music\"=\"C:\\\\users\\\\{u}\\\\Music\"\r\n\
+         \"{{374DE290-123F-4565-9164-39C4925E467B}}\"=\"C:\\\\users\\\\{u}\\\\Downloads\"\r\n",
+        u = wine_user
+    )
+}
