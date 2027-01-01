@@ -1,0 +1,16 @@
+[package]
+name = "rill-setup-ui"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Independent GTK4/libadwaita native setup UI helper for Rill-Wine driven by real SetupEvent JSON streams."
+
+[[bin]]
+name = "rill-wine-setup"
+path = "src/main.rs"
+
+[dependencies]
+gtk4 = { version = "0.9", features = ["v4_14"] }
+libadwaita = { version = "0.7", features = ["v1_5"] }
+rill-runtime-store = { path = "../rill-runtime-store" }
+serde_json = "1"
