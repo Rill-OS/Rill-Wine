@@ -44,9 +44,10 @@ Raw `XGetImage` BGRA pixels at `x=272`:
 ### 3. Screen Capture Comparison
 | Configuration | Captured Screenshot | Lower Region (`y=306..480`) |
 |---|---|---|
-| Unmodified WineHQ `11.23` (XWayland) | `docs/screenshots/capcut-94-winehq-xwayland.png` | Solid opaque black `RGB(0,0,0,255)` |
-| Rill-Wine `11.23` stripped (XWayland) | `docs/screenshots/capcut-94-installer.png` | Solid opaque black `RGB(0,0,0,255)` |
-| Rill-Wine `11.23` stripped (**Native Wayland**) | `docs/screenshots/capcut-94-wine-wayland.png` | **Completely transparent** (background readable through it) |
+| Unmodified WineHQ `11.23` (**Real Xorg + Openbox + Picom**) | `docs/screenshots/capcut-94-real-xorg-picom.png` | **100% pixel-perfect transparent** (`#00b4d8` cyan background, crisp rounded corners, zero black pixels) |
+| Unmodified WineHQ `11.23` (Hyprland `0.57.2` XWayland) | `docs/screenshots/capcut-94-winehq-xwayland.png` | Solid opaque black `RGB(0,0,0,255)` |
+| Rill-Wine `11.23` stripped (Hyprland `0.57.2` XWayland) | `docs/screenshots/capcut-94-installer.png` | Solid opaque black `RGB(0,0,0,255)` |
+| Rill-Wine `11.23` stripped (Hyprland `0.57.2` Native Wayland) | `docs/screenshots/capcut-94-wine-wayland.png` | Transparent fill, but Hyprland frames the full `544×481` surface with `rounding=18` + `shadow (range=24)` |
 
 ## Minimal Reproducers
 1. **Win32 reproducer**: [`benchmarks/win32_layered_alpha_test.c`](../benchmarks/win32_layered_alpha_test.c) — creates a single `400×300` `WS_EX_LAYERED` window via `UpdateLayeredWindow` (`ULW_ALPHA`) where `y=0..149` is opaque `0xFF1B1B1C` and `y=150..299` is `0x00000000`.
