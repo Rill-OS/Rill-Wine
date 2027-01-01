@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "filesystem": "ext4",
+  "supports_ficlone": false,
+  "fuse_overlayfs_available": false,
+  "active_strategy": "copy (pre-initialized immutable base)",
+  "conventional_single_wineboot_ms": 13446.82,
+  "base_physical_mib": 1690.9,
+  "isolation_verified": true,
+  "scales": {
+    "1": {
+      "measurement": "direct_measured_ext4",
+      "envs_physical_mib": 1690.9,
+      "base_plus_envs_mib": 3381.8,
+      "total_clone_ms": 1930.02,
+      "mean_clone_ms_per_env": 1930.02,
+      "estimated_conventional_wineboot_ms": 13446.82,
+      "init_speedup_factor": 6.97
+    },
+    "5": {
+      "measurement": "direct_measured_ext4",
+      "envs_physical_mib": 8454.7,
+      "base_plus_envs_mib": 10145.6,
+      "total_clone_ms": 69891.99,
+      "mean_clone_ms_per_env": 13978.4,
+      "estimated_conventional_wineboot_ms": 67234.1,
+      "init_speedup_factor": 0.96
+    },
+    "10": {
+      "measurement": "projected_from_5_real_ext4_clones",
+      "envs_physical_mib": 16909.0,
+      "base_plus_envs_mib": 18599.9,
+      "total_clone_ms": 139783.98,
+      "mean_clone_ms_per_env": 13978.4,
+      "estimated_conventional_wineboot_ms": 134468.2,
+      "init_speedup_factor": 0.96
+    },
+    "20": {
+      "measurement": "projected_from_5_real_ext4_clones",
+      "envs_physical_mib": 33818.0,
+      "base_plus_envs_mib": 35508.9,
+      "total_clone_ms": 279567.96,
+      "mean_clone_ms_per_env": 13978.4,
+      "estimated_conventional_wineboot_ms": 268936.4,
+      "init_speedup_factor": 0.96
+    }
+  }
+}

@@ -18,6 +18,7 @@ A clean, reproducible, upstream-first Wine patch-queue and benchmarking reposito
 - [`docs/BUILD_AND_BRIDGE.md`](docs/BUILD_AND_BRIDGE.md) — Versioned WoW64 build instructions, origin verification, and sandboxed `Rill-Bridge` integration.
 - [`docs/PATCH_COMPARISON_GDIPLUS.md`](docs/PATCH_COMPARISON_GDIPLUS.md) — First verified patch (`staging-gdiplus-performance`): 1.23× `x64` / 1.99× `WoW64` speedup (pixel-exact FNV-1a).
 - [`docs/UNIFIED_APPFS.md`](docs/UNIFIED_APPFS.md) — Unified Application Filesystem v1 (`crates/rill-appfs`): native XDG mapping, zero FUSE, reusable by `Rill-Android` and `Rill-Darling`.
+- [`docs/SHARED_RUNTIME_STORAGE.md`](docs/SHARED_RUNTIME_STORAGE.md) — Shared Runtime Storage v1 (`crates/rill-runtime-store`): immutable base environments, `FICLONE` reflinks, SHA-256 dependency cache, and isolation guarantees.
 - [`patches/README.md`](patches/README.md) — Patch queue layout, naming, and lifecycle rules.
 - [`licenses/PROVENANCE_POLICY.md`](licenses/PROVENANCE_POLICY.md) — License boundary and mandatory patch header trailers.
 
