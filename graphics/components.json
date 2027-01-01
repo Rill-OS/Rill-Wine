@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "policy": "Adopt maintained official upstream binaries independently versioned under .cache/graphics/<id>/<version>/. Never duplicate per application or require Steam.",
+  "components": [
+    {
+      "id": "dxvk",
+      "name": "DXVK",
+      "version": "v3.2.1",
+      "role": "Direct3D 8/9/10/11 -> Vulkan",
+      "license": "Zlib",
+      "repository": "https://github.com/doitsujin/dxvk",
+      "url": "https://github.com/doitsujin/dxvk/releases/download/v3.2.1/dxvk-3.2.1.tar.gz",
+      "sha256": "18798917339c189a6b310f7f72a52fb85bbffc3b2c947b7934b5d271e522405c"
+    },
+    {
+      "id": "vkd3d-proton",
+      "name": "VKD3D-Proton",
+      "version": "v3.2",
+      "role": "Direct3D 12 -> Vulkan",
+      "license": "LGPL-2.1-or-later",
+      "repository": "https://github.com/HansKristian-Work/vkd3d-proton",
+      "url": "https://github.com/HansKristian-Work/vkd3d-proton/releases/download/v3.2/vkd3d-proton-3.2.tar.zst",
+      "sha256": "48c7bec7ce0846d045d97998a66a9d1a34bc7643ef6dae75a3cb81e810d08d9b"
+    },
+    {
+      "id": "dxvk-nvapi",
+      "name": "DXVK-NVAPI",
+      "version": "v0.9.3",
+      "role": "NVIDIA NVAPI / Reflex / DLSS bridge",
+      "license": "MIT",
+      "repository": "https://github.com/jp7677/dxvk-nvapi",
+      "url": "https://github.com/jp7677/dxvk-nvapi/releases/download/v0.9.3/dxvk-nvapi-v0.9.3.tar.gz",
+      "sha256": "284033c38e463ba31d40466d650d0c411df6f64bbf8ed3d19c9ca0cadf31dfd3"
+    }
+  ]
+}

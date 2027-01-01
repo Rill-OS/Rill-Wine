@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "profile": "winehq-11.23-wined3d",
+      "wine_binary": "/home/aloo/rill/Rill-Wine/build/install/rill-wine-11.23-baseline/bin/wine",
+      "dxvk_vkd3d": false,
+      "display_mode": "xwayland",
+      "d3d_probe_rc": 0,
+      "d3d_probe_output": [
+        "DXGI_ADAPTER[0] vendor=0x8086 device=0x0162 vram_mib=1536 desc=\"Intel(R) HD Graphics 4000\"",
+        "DXGI=OK adapters=1",
+        "D3D9=OK init_ms=26.46 vendor=0x8086 device=0x0162 desc=\"Intel(R) HD Graphics 4000\"",
+        "D3D11=OK init_ms=38.83 feature_level=0xb100 clear_200x1280x720_ms=0.02",
+        "D3D12=OK init_ms=185.59"
+      ],
+      "render_bench_rc": 0,
+      "render_bench_wall_ms": 5878.93,
+      "render_bench_output": [
+        "ADAPTER_VENDOR=0x8086 ADAPTER_DEVICE=0x0162 ADAPTER_VRAM_MIB=1536 ADAPTER_DESC=\"Intel(R) HD Graphics 4000\"",
+        "INIT_MS=227.90 FEATURE_LEVEL=0xb000 FRAMES=300 RES=1280x720",
+        "AVG_FPS=630.33 LOW_1PCT_FPS=223.15 P50_MS=1.084 P95_MS=3.749 P99_MS=4.481 TOTAL_MS=475.94"
+      ],
+      "render_bench_stderr_tail": [
+        "pci id for fd 43: 10de:25a2, driver (null)",
+        "MESA-EGL: warning: pci id for fd 41: 10de:25a2, driver (null)",
+        "pci id for fd 42: 10de:25a2, driver (null)",
+        "pci id for fd 43: 10de:25a2, driver (null)",
+        "MESA-EGL: warning: egl: failed to create dri2 screen",
+        "MESA-EGL: warning: pci id for fd 41: 10de:25a2, driver (null)",
+        "pci id for fd 42: 10de:25a2, driver (null)",
+        "pci id for fd 43: 10de:25a2, driver (null)",
+        "MESA-EGL: warning: egl: failed to create dri2 screen",
+        "MESA-EGL: warning: pci id for fd 41: 10de:25a2, driver (null)"
+      ],
+      "gpu_before": {
+        "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+        "vram_used_mib": 13,
+        "vram_total_mib": 4096,
+        "gpu_util_pct": 0,
+        "temp_c": 66,
+        "pstate": "P8"
+      },
+      "gpu_after": {
+        "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+        "vram_used_mib": 13,
+        "vram_total_mib": 4096,
+        "gpu_util_pct": 0,
+        "temp_c": 66,
+        "pstate": "P8"
+      }
+    },
+    {
+      "profile": "winehq-11.23-dxvk-vkd3d-xwayland",
+      "wine_binary": "/home/aloo/rill/Rill-Wine/build/install/rill-wine-11.23-baseline/bin/wine",
+      "dxvk_vkd3d": true,
+      "display_mode": "xwayland",
+      "d3d_probe_rc": 0,
+      "d3d_probe_output": [
+        "DXGI_ADAPTER[0] vendor=0x1002 device=0x73df vram_mib=4064 desc=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+        "DXGI=OK adapters=1",
+        "D3D9=OK init_ms=7.94 vendor=0x10de device=0x25a2 desc=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+        "D3D11=OK init_ms=216.33 feature_level=0xb100 clear_200x1280x720_ms=0.01",
+        "D3D12=OK init_ms=854.95"
+      ],
+      "render_bench_rc": 0,
+      "render_bench_wall_ms": 5941.51,
+      "render_bench_output": [
+        "ADAPTER_VENDOR=0x1002 ADAPTER_DEVICE=0x73df ADAPTER_VRAM_MIB=4064 ADAPTER_DESC=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+        "INIT_MS=279.76 FEATURE_LEVEL=0xb000 FRAMES=300 RES=1280x720",
+        "AVG_FPS=777.31 LOW_1PCT_FPS=135.82 P50_MS=0.638 P95_MS=3.167 P99_MS=7.363 TOTAL_MS=385.94"
+      ],
+      "render_bench_stderr_tail": [
+        "info:    Image count:     3",
+        "info:    Timing:          no",
+        "info:  Presenter: Got VK_SUBOPTIMAL_KHR, recreating swapchain",
+        "info:  Presenter: Actual swapchain properties:",
+        "info:    Format:          VK_FORMAT_B8G8R8A8_UNORM",
+        "info:    Color space:     VK_COLOR_SPACE_SRGB_NONLINEAR_KHR",
+        "info:    Present mode:    VK_PRESENT_MODE_IMMEDIATE_KHR (dynamic: yes)",
+        "info:    Buffer size:     949x1028",
+        "info:    Image count:     3",
+        "info:    Timing:          no"
+      ],
+      "gpu_before": {
+        "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+        "vram_used_mib": 13,
+        "vram_total_mib": 4096,
+        "gpu_util_pct": 0,
+        "temp_c": 68,
+        "pstate": "P8"
+      },
+      "gpu_after": {
+        "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+        "vram_used_mib": 13,
+        "vram_total_mib": 4096,
+        "gpu_util_pct": 0,
+        "temp_c": 69,
+        "pstate": "P8"
+      }
+    },
+    {
+      "profile": "rill-wine-stripped-dxvk-xwayland",
+      "wine_binary": "/home/aloo/rill/Rill-Wine/build/install/rill-wine-11.23-stripped/bin/wine",
+      "dxvk_vkd3d": true,
+      "display_mode": "xwayland",
+      "d3d_probe_rc": 0,
+      "d3d_probe_output": [
+        "DXGI_ADAPTER[0] vendor=0x1002 device=0x73df vram_mib=4064 desc=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+        "DXGI=OK adapters=1",
+        "D3D9=OK init_ms=7.59 vendor=0x10de device=0x25a2 desc=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+        "D3D11=OK init_ms=177.59 feature_level=0xb100 clear_200x1280x720_ms=0.01",
+        "D3D12=OK init_ms=494.11"
+      ],
+      "render_bench_rc": 0,
+      "render_bench_wall_ms": 5806.67,
+      "render_bench_output": [
+        "ADAPTER_VENDOR=0x1002 ADAPTER_DEVICE=0x73df ADAPTER_VRAM_MIB=4064 ADAPTER_DESC=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+        "INIT_MS=275.26 FEATURE_LEVEL=0xb000 FRAMES=300 RES=1280x720",
+        "AVG_FPS=826.76 LOW_1PCT_FPS=147.92 P50_MS=0.616 P95_MS=4.382 P99_MS=6.760 TOTAL_MS=362.86"
+      ],
+      "render_bench_stderr_tail": [
+        "info:    Image count:     3",
+        "info:    Timing:          no",
+        "info:  Presenter: Got VK_ERROR_OUT_OF_DATE_KHR, recreating swapchain",
+        "info:  Presenter: Actual swapchain properties:",
+        "info:    Format:          VK_FORMAT_B8G8R8A8_UNORM",
+        "info:    Color space:     VK_COLOR_SPACE_SRGB_NONLINEAR_KHR",
+        "info:    Present mode:    VK_PRESENT_MODE_IMMEDIATE_KHR (dynamic: yes)",
+        "info:    Buffer size:     949x1028",
+        "info:    Image count:     3",
+        "info:    Timing:          no"
+      ],
+      "gpu_before": {
+        "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+        "vram_used_mib": 13,
+        "vram_total_mib": 4096,
+        "gpu_util_pct": 0,
+        "temp_c": 70,
+        "pstate": "P8"
+      },
+      "gpu_after": {
+        "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+        "vram_used_mib": 13,
+        "vram_total_mib": 4096,
+        "gpu_util_pct": 0,
+        "temp_c": 70,
+        "pstate": "P8"
+      }
+    },
+    {
+      "profile": "rill-wine-stripped-dxvk-wayland",
+      "wine_binary": "/home/aloo/rill/Rill-Wine/build/install/rill-wine-11.23-stripped/bin/wine",
+      "dxvk_vkd3d": true,
+      "display_mode": "native-wayland",
+      "d3d_probe_rc": 0,
+      "d3d_probe_output": [
+        "DXGI_ADAPTER[0] vendor=0x1002 device=0x73df vram_mib=4064 desc=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+        "DXGI=OK adapters=1",
+        "D3D9=OK init_ms=7.81 vendor=0x10de device=0x25a2 desc=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+        "D3D11=OK init_ms=185.75 feature_level=0xb100 clear_200x1280x720_ms=0.01",
+        "D3D12=OK init_ms=692.58"
+      ],
+      "render_bench_rc": 0,
+      "render_bench_wall_ms": 6011.95,
+      "render_bench_output": [
+        "ADAPTER_VENDOR=0x1002 ADAPTER_DEVICE=0x73df ADAPTER_VRAM_MIB=4064 ADAPTER_DESC=\"NVIDIA GeForce RTX 3050 Laptop GPU\"",
+        "INIT_MS=364.55 FEATURE_LEVEL=0xb000 FRAMES=300 RES=1280x720",
+        "AVG_FPS=555.24 LOW_1PCT_FPS=97.85 P50_MS=1.216 P95_MS=3.336 P99_MS=10.220 TOTAL_MS=540.31"
+      ],
+      "render_bench_stderr_tail": [
+        "err:   readMonitorEdidFromKey: Failed to get EDID reg key size",
+        "err:   DXGI: Failed to parse display metadata + colorimetry info, using blank.",
+        "info:  Presenter: Got VK_SUBOPTIMAL_KHR, recreating swapchain",
+        "info:  Presenter: Actual swapchain properties:",
+        "info:    Format:          VK_FORMAT_R8G8B8A8_UNORM",
+        "info:    Color space:     VK_COLOR_SPACE_SRGB_NONLINEAR_KHR",
+        "info:    Present mode:    VK_PRESENT_MODE_IMMEDIATE_KHR (dynamic: yes)",
+        "info:    Buffer size:     941x994",
+        "info:    Image count:     3",
+        "info:    Timing:          no"
+      ],
+      "gpu_before": {
+        "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+        "vram_used_mib": 13,
+        "vram_total_mib": 4096,
+        "gpu_util_pct": 0,
+        "temp_c": 71,
+        "pstate": "P8"
+      },
+      "gpu_after": {
+        "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+        "vram_used_mib": 13,
+        "vram_total_mib": 4096,
+        "gpu_util_pct": 0,
+        "temp_c": 71,
+        "pstate": "P8"
+      }
+    }
+  ]
+}
