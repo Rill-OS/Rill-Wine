@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2027-01-01T16:09:34.212651+00:00",
+  "profile": "unmodified-upstream-baseline",
+  "environment": {
+    "wine_version": "wine-11.23",
+    "wine_binary": "/usr/bin/wine",
+    "kernel": "7.3.10-arch1-1",
+    "cpu_model": "12th Gen Intel(R) Core(TM) i5-12450H",
+    "cpu_cores": 12,
+    "ntsync_device_present": true,
+    "winewayland_drv_present": true,
+    "vulkan_icds": [
+      "nvidia_icd.json"
+    ]
+  },
+  "metrics": {
+    "cold_prefix_init_ms": 3512.09,
+    "warm_prefix_update_ms": 2405.79,
+    "cmd_exit_latency": {
+      "samples_ms": [
+        96.24,
+        121.31,
+        108.76,
+        109.22,
+        111.29
+      ],
+      "min_ms": 96.24,
+      "median_ms": 109.22,
+      "max_ms": 121.31,
+      "mean_ms": 109.36
+    },
+    "reg_query_latency": {
+      "samples_ms": [
+        70.45,
+        68.21,
+        70.78,
+        78.09,
+        73.01
+      ],
+      "min_ms": 68.21,
+      "median_ms": 70.78,
+      "max_ms": 78.09,
+      "mean_ms": 72.11
+    },
+    "wayland_cmd_probe": {
+      "ok": true,
+      "latency_ms": 104.55
+    }
+  }
+}

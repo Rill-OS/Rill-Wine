@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2027-01-01T17:39:13.522063+00:00",
+  "wine_version": "wine-11.23",
+  "wine_binary": "/usr/bin/wine",
+  "cold_prefix_init_ms": 11144.69,
+  "workloads": {
+    "x64_cmd_exit": {
+      "ok": true,
+      "samples_ms": [
+        37.29,
+        40.64,
+        38.75,
+        38.34,
+        38.84
+      ],
+      "min_ms": 37.29,
+      "median_ms": 38.75,
+      "mean_ms": 38.77,
+      "max_ms": 40.64,
+      "peak_rss_kb_median": 22896
+    },
+    "x64_reg_query": {
+      "ok": true,
+      "samples_ms": [
+        10.52,
+        10.69,
+        10.22,
+        9.59,
+        11.19
+      ],
+      "min_ms": 9.59,
+      "median_ms": 10.52,
+      "mean_ms": 10.44,
+      "max_ms": 11.19,
+      "peak_rss_kb_median": 17624
+    },
+    "wow64_cmd_exit": {
+      "ok": true,
+      "samples_ms": [
+        93.15,
+        78.33,
+        79.82,
+        83.79,
+        91.12
+      ],
+      "min_ms": 78.33,
+      "median_ms": 83.79,
+      "mean_ms": 85.24,
+      "max_ms": 93.15,
+      "peak_rss_kb_median": 22800
+    },
+    "wow64_reg_query": {
+      "ok": true,
+      "samples_ms": [
+        62.64,
+        64.25,
+        56.01,
+        56.36,
+        49.61
+      ],
+      "min_ms": 49.61,
+      "median_ms": 56.36,
+      "mean_ms": 57.77,
+      "max_ms": 64.25,
+      "peak_rss_kb_median": 22424
+    },
+    "wayland_x64_cmd": {
+      "ok": true,
+      "samples_ms": [
+        40.48,
+        38.7,
+        42.38,
+        39.93,
+        39.81
+      ],
+      "min_ms": 38.7,
+      "median_ms": 39.93,
+      "mean_ms": 40.26,
+      "max_ms": 42.38,
+      "peak_rss_kb_median": 22872
+    },
+    "wayland_wow64_cmd": {
+      "ok": true,
+      "samples_ms": [
+        88.31,
+        87.33,
+        91.4,
+        88.13,
+        90.11
+      ],
+      "min_ms": 87.33,
+      "median_ms": 88.31,
+      "mean_ms": 89.06,
+      "max_ms": 91.4,
+      "peak_rss_kb_median": 22584
+    }
+  },
+  "gui_probes": {
+    "wayland_notepad_x64": {
+      "label": "wayland_notepad_x64",
+      "executable": "C:\\windows\\system32\\notepad.exe",
+      "stayed_alive_1500ms": false,
+      "exit_code": 1,
+      "elapsed_ms": 1500.35
+    },
+    "x11_notepad_x64": {
+      "label": "x11_notepad_x64",
+      "executable": "C:\\windows\\system32\\notepad.exe",
+      "stayed_alive_1500ms": true,
+      "exit_code": null,
+      "elapsed_ms": 1503.73
+    }
+  },
+  "d3d_capabilities": {
+    "wined3d_x86_64": true,
+    "wined3d_i386": true,
+    "d3d9_x86_64": true,
+    "d3d11_x86_64": true,
+    "d3d12_x86_64": true,
+    "dxgi_x86_64": true,
+    "dxvk_installed": false,
+    "vkd3d_proton_installed": false,
+    "d3d_fps_benchmark_status": "skipped-no-windows-3d-payload-binary",
+    "reason": "No redistributable D3D9/11/12 Windows benchmark executable (or DXVK/vkd3d-proton) present on host; FPS/frame-time numbers are not fabricated."
+  },
+  "gpu_telemetry": {
+    "before": {
+      "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+      "driver_version": "580.196.07",
+      "memory_total_mib": 4096,
+      "memory_used_mib": 24,
+      "memory_free_mib": 3748,
+      "utilization_gpu_pct": 0,
+      "temperature_c": 52,
+      "pstate": "P3"
+    },
+    "after": {
+      "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+      "driver_version": "580.196.07",
+      "memory_total_mib": 4096,
+      "memory_used_mib": 13,
+      "memory_free_mib": 3758,
+      "utilization_gpu_pct": 0,
+      "temperature_c": 51,
+      "pstate": "P8"
+    }
+  },
+  "not_measured_yet": [
+    "Third-party commercial desktop & gaming Windows applications (none staged in repo)",
+    "Menus/popups/dialogs/fullscreen automated compositor pixel verification",
+    "D3D9 / D3D11 / D3D12 rendered FPS and frame-time percentiles"
+  ]
+}

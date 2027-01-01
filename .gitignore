@@ -1,0 +1,14 @@
+# Upstream checkouts and build trees (never committed into Rill-Wine)
+.cache/
+upstream/
+build/
+worktrees/
+
+# Benchmark scratch prefixes and raw logs
+benchmarks/prefix/
+benchmarks/tmp/
+*.log
+
+# Python bytecode
+__pycache__/
+*.py[cod]

@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "upstream": {
+    "name": "WineHQ",
+    "repository": "https://gitlab.winehq.org/wine/wine.git",
+    "license": "LGPL-2.1-or-later",
+    "pinned_tag": "wine-11.23",
+    "pinned_commit": "f915d95aac99285ad3fc281045c9ef8e535c39f3",
+    "tracked_rc": {
+      "tag": "wine-12.0-rc3",
+      "commit": "2578fa8d52380cde71faae923be60e35be48050d"
+    },
+    "policy": "Official WineHQ is the sole upstream base. Downstream forks are never merged wholesale."
+  },
+  "compatibility_sources": [
+    {
+      "id": "wine-staging",
+      "name": "Wine Staging",
+      "repository": "https://gitlab.winehq.org/wine/wine-staging.git",
+      "license": "LGPL-2.1-or-later",
+      "evaluated_ref": "v11.23",
+      "evaluated_commit": "79acd70acd56dc42838d3a4d34fe769dd1a39a0c",
+      "role": "selective-cherry-pick",
+      "steam_runtime_dependency": false,
+      "notes": "116 independent patchset directories aligned 1:1 with wine-11.23. Preferred source for desktop, Win32, DirectShow/MF, and GDI/Wintab fixes."
+    },
+    {
+      "id": "crossover-wine",
+      "name": "CodeWeavers CrossOver Wine (Open Source)",
+      "portal": "https://www.codeweavers.com/about/source",
+      "license": "LGPL-2.1-or-later (Wine tarball only; proprietary GUI/tools excluded)",
+      "evaluated_ref": "tarball-release",
+      "evaluated_commit": null,
+      "role": "selective-diff-audit",
+      "steam_runtime_dependency": false,
+      "notes": "Use only openly licensed LGPL Wine source tarballs. Exclude proprietary CrossOver GUI, bottle scripts, and commercial assets. Many fixes are upstreamed directly to WineHQ."
+    },
+    {
+      "id": "valve-proton-wine",
+      "name": "Valve Proton Wine",
+      "repository": "https://github.com/ValveSoftware/wine.git",
+      "license": "LGPL-2.1-or-later (with BSD/MIT/Zlib components in third-party code)",
+      "evaluated_ref": "proton_11.0",
+      "evaluated_commit": "957ac7cfa4f533fe995b3cccdddf9646b25f16f0",
+      "additional_refs": {
+        "experimental_11.0": "99e19772ac5575219e0ec8fd2ba473742a7642b7",
+        "bleeding-edge": "9b909868c67b08e3b438f1e388a47fc28ea46781"
+      },
+      "role": "selective-cherry-pick",
+      "steam_runtime_dependency": true,
+      "notes": "Full fork includes Steam client shims (lsteamclient), Steam runtime expectations, and game-specific workarounds. Cherry-pick only standalone Wine improvements without Steam dependencies."
+    },
+    {
+      "id": "ge-proton",
+      "name": "GE-Proton",
+      "repository": "https://github.com/GloriousEggroll/proton-ge-custom.git",
+      "license": "Mixed (BSD-3-Clause build scripts, LGPL-2.1-or-later Wine patches; verify per patch)",
+      "evaluated_ref": "GE-Proton11-20",
+      "evaluated_commit": "786fbd28037fbe29ccf23191dcf455ffbc02e55b",
+      "role": "reference-and-selective-cherry-pick",
+      "steam_runtime_dependency": true,
+      "notes": "Do not import lsteamclient, steam_helper, or Steam-specific wrappers. Evaluate standalone multimedia (ge-video-rework, pipewire), Wayland, and low-latency patches individually."
+    },
+    {
+      "id": "wine-tkg",
+      "name": "Wine-TkG Patch Sets",
+      "repository": "https://github.com/Frogging-Family/wine-tkg-git.git",
+      "license": "LGPL-2.1-or-later (patches); verify per-patch headers",
+      "evaluated_ref": "master",
+      "evaluated_commit": "d4866e76f4ad2057199c09e63548b84b65381a84",
+      "role": "reference-and-selective-cherry-pick",
+      "steam_runtime_dependency": false,
+      "notes": "Curated standalone patch queue (misc/, proton/). Strong reference for Wayland, winevulkan, shared GPU resources, audio latency, and plasma systray patches; avoid reverts/hotfixes and game-specific hacks."
+    }
+  ]
+}
