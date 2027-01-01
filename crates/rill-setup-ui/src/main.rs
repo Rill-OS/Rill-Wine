@@ -132,20 +132,28 @@ fn event_to_update(ev: &SetupEvent) -> UiUpdate {
     }
 }
 
-fn parse_events_file_arg() -> Option<PathBuf> {
+fn parse_flag_path(flag: &str) -> Option<PathBuf> {
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
-        if arg == "--events-file" {
+        if arg == flag {
             return args.next().map(PathBuf::from);
         }
     }
     None
 }
 
+fn write_signal_file(path: &Option<PathBuf>, content: &str) {
+    if let Some(p) = path {
+        let _ = std::fs::write(p, content);
+    }
+}
+
 fn build_ui(app: &adw::Application) {
     let app_name =
         std::env::var("RILL_SETUP_APP_NAME").unwrap_or_else(|_| "Windows Application".to_owned());
-    let events_file = parse_events_file_arg();
+    let events_file = parse_flag_path("--events-file");
+    let cancel_file = parse_flag_path("--cancel-file");
+    let retry_file = parse_flag_path("--retry-file");
     let cancelled = Arc::new(AtomicBool::new(false));
 
     let window = adw::ApplicationWindow::builder()
@@ -216,11 +224,17 @@ fn build_ui(app: &adw::Application) {
         .label("Cancel")
         .tooltip_text("Cancel installation (Escape)")
         .build();
+    let retry_btn = gtk4::Button::builder()
+        .label("Retry")
+        .tooltip_text("Retry failed installation")
+        .visible(false)
+        .build();
     let close_btn = gtk4::Button::builder()
         .label("Close")
         .sensitive(false)
         .css_classes(["suggested-action"])
         .build();
+    button_row.append(&retry_btn);
     button_row.append(&cancel_btn);
     button_row.append(&close_btn);
 
@@ -239,9 +253,11 @@ fn build_ui(app: &adw::Application) {
     let key_ctrl = gtk4::EventControllerKey::new();
     let win_k = window.clone();
     let cancel_k = cancelled.clone();
+    let cancel_file_k = cancel_file.clone();
     key_ctrl.connect_key_pressed(move |_, key, _, _| {
         if key == Key::Escape {
             cancel_k.store(true, Ordering::Relaxed);
+            write_signal_file(&cancel_file_k, "cancelled\n");
             win_k.close();
             return glib::Propagation::Stop;
         }
@@ -251,9 +267,29 @@ fn build_ui(app: &adw::Application) {
 
     let win_c = window.clone();
     let cancel_b = cancelled.clone();
+    let cancel_file_b = cancel_file.clone();
     cancel_btn.connect_clicked(move |_| {
         cancel_b.store(true, Ordering::Relaxed);
+        write_signal_file(&cancel_file_b, "cancelled\n");
         win_c.close();
+    });
+    let retry_file_b = retry_file.clone();
+    let retry_btn_b = retry_btn.clone();
+    let banner_r = banner.clone();
+    let headline_r = headline.clone();
+    let summary_r = summary.clone();
+    let progress_r = progress.clone();
+    let cancel_btn_r = cancel_btn.clone();
+    let close_btn_r = close_btn.clone();
+    retry_btn.connect_clicked(move |_| {
+        write_signal_file(&retry_file_b, "retry\n");
+        retry_btn_b.set_visible(false);
+        banner_r.set_revealed(false);
+        headline_r.set_label("Retrying installation…");
+        summary_r.set_label("Waiting for backend events.");
+        progress_r.set_fraction(0.0);
+        cancel_btn_r.set_sensitive(true);
+        close_btn_r.set_sensitive(false);
     });
     let win_cl = window.clone();
     close_btn.connect_clicked(move |_| win_cl.close());
@@ -309,7 +345,7 @@ fn build_ui(app: &adw::Application) {
                     match serde_json::from_str::<SetupEvent>(trimmed) {
                         Ok(ev) => {
                             let upd = event_to_update(&ev);
-                            let finished = upd.done;
+                            let finished = upd.done && !upd.is_error;
                             let _ = tx.send(upd);
                             if finished {
                                 break;
@@ -337,6 +373,8 @@ fn build_ui(app: &adw::Application) {
     let progress_c = progress.clone();
     let banner_c = banner.clone();
     let cancel_btn_c = cancel_btn.clone();
+    let retry_btn_c = retry_btn.clone();
+    let has_retry = retry_file.is_some();
     let close_btn_c = close_btn.clone();
     glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
         while let Ok(u) = rx.try_recv() {
@@ -355,6 +393,9 @@ fn build_ui(app: &adw::Application) {
             if u.done {
                 cancel_btn_c.set_sensitive(false);
                 close_btn_c.set_sensitive(true);
+                if u.is_error && has_retry {
+                    retry_btn_c.set_visible(true);
+                }
             }
         }
         glib::ControlFlow::Continue
