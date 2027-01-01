@@ -137,3 +137,40 @@ pub fn ensure_within_root(candidate: &Path, root: &Path) -> AppFsResult<PathBuf>
     }
     Ok(canonical_candidate)
 }
+
+/// Opens a directory without following a symlink at the final path component
+/// (`O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC`).
+///
+/// Note on TOCTOU: path-based symlink checks (`ensure_no_symlink_ancestors`)
+/// cannot by themselves prevent concurrent directory swaps by an attacker with
+/// write access to a parent directory. For race-free traversal, callers on Linux
+/// should retain the returned file descriptor (`openat` / `openat2` with
+/// `RESOLVE_NO_SYMLINKS`) rather than re-resolving string paths.
+#[cfg(unix)]
+pub fn open_dir_nofollow(path: &Path) -> AppFsResult<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    ensure_no_traversal(path)?;
+    fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc_o_directory() | libc_o_nofollow() | libc_o_cloexec())
+        .open(path)
+        .map_err(|source| AppFsError::Io {
+            path: path.to_path_buf(),
+            source,
+        })
+}
+
+#[cfg(unix)]
+const fn libc_o_directory() -> i32 {
+    0o0200000
+}
+
+#[cfg(unix)]
+const fn libc_o_nofollow() -> i32 {
+    0o0400000
+}
+
+#[cfg(unix)]
+const fn libc_o_cloexec() -> i32 {
+    0o2000000
+}

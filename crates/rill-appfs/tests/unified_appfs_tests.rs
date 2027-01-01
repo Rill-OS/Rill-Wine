@@ -4,7 +4,7 @@ use std::path::Path;
 use rill_appfs::{
     AppFsError, AppId, GrantSet, LogicalRoot, apply_wine_user_layout, build_app_mounts,
     ensure_no_overlapping_mounts, ensure_no_symlink_ancestors, ensure_no_traversal,
-    ensure_within_root, parse_xdg_user_dirs, reject_unrestricted_ancestor,
+    ensure_within_root, open_dir_nofollow, parse_xdg_user_dirs, reject_unrestricted_ancestor,
     render_user_shell_folders_reg, resolve_app_layout, resolve_user_dirs,
 };
 use tempfile::tempdir;
@@ -233,4 +233,43 @@ fn rejects_unrestricted_ancestors_overlapping_mounts_and_symlink_ancestors() {
     std::os::unix::fs::symlink(&real, &sym).unwrap();
     let err = ensure_no_symlink_ancestors(&sym.join("alice"), &base).unwrap_err();
     assert!(matches!(err, AppFsError::SymlinkedAncestor { .. }));
+
+    // open_dir_nofollow succeeds on a real dir and fails on a symlink
+    assert!(open_dir_nofollow(&real).is_ok());
+    assert!(open_dir_nofollow(&sym).is_err());
+
+    // parse_user_root handles URI and short forms, rejecting non-user roots
+    assert_eq!(LogicalRoot::parse_user_root("user://documents/"), Some(LogicalRoot::UserDocuments));
+    assert_eq!(LogicalRoot::parse_user_root("Downloads"), Some(LogicalRoot::UserDownloads));
+    assert_eq!(LogicalRoot::parse_user_root("app://data/"), None);
+}
+
+#[test]
+fn revoking_folder_grant_removes_wine_symlink_but_preserves_host_docs() {
+    let tmp = tempdir().unwrap();
+    let home = tmp.path().join("home");
+    let docs = home.join("Documents");
+    fs::create_dir_all(&docs).unwrap();
+    fs::write(docs.join("keep.txt"), "safe").unwrap();
+    let dirs = resolve_user_dirs(&home, None);
+    let app_id = AppId::parse("revoke-app").unwrap();
+    let layout = resolve_app_layout(
+        &app_id,
+        "wine",
+        &home.join(".local/share"),
+        &home.join(".config"),
+        &home.join(".cache"),
+    )
+    .unwrap();
+
+    let mut grants = GrantSet::default();
+    grants.grant_rw(LogicalRoot::UserDocuments);
+    apply_wine_user_layout(&layout, &dirs, &grants, "alice").unwrap();
+    let wine_docs = layout.runtime_compat_dir.join("drive_c/users/alice/Documents");
+    assert!(wine_docs.symlink_metadata().unwrap().file_type().is_symlink());
+
+    // Revoke grant and re-apply
+    apply_wine_user_layout(&layout, &dirs, &GrantSet::default(), "alice").unwrap();
+    assert!(!wine_docs.exists());
+    assert_eq!(fs::read_to_string(docs.join("keep.txt")).unwrap(), "safe");
 }

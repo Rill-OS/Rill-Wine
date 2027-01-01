@@ -104,6 +104,25 @@ impl LogicalRoot {
     pub fn default_read_only(self) -> bool {
         matches!(self, Self::AppInstall)
     }
+
+    /// Parses a user-facing logical root name or URI (e.g. `"documents"` or `"user://documents/"`).
+    pub fn parse_user_root(raw: &str) -> Option<Self> {
+        let norm = raw
+            .trim()
+            .to_ascii_lowercase()
+            .trim_start_matches("user://")
+            .trim_end_matches('/')
+            .to_owned();
+        match norm.as_str() {
+            "documents" | "user_documents" => Some(Self::UserDocuments),
+            "downloads" | "user_downloads" => Some(Self::UserDownloads),
+            "desktop" | "user_desktop" => Some(Self::UserDesktop),
+            "pictures" | "user_pictures" => Some(Self::UserPictures),
+            "videos" | "user_videos" => Some(Self::UserVideos),
+            "music" | "user_music" => Some(Self::UserMusic),
+            _ => None,
+        }
+    }
 }
 
 /// Resolved host paths for an individual application's managed storage.

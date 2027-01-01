@@ -154,14 +154,21 @@ pub fn apply_wine_user_layout(
         (LogicalRoot::UserMusic, "Music"),
     ];
     for (root, win_rel) in user_pairs {
+        let link_path = profile_dir.join(win_rel);
         let Some(read_only) = grants.access_for(root) else {
+            // Permission revoked: remove ONLY our symlink, never real user directories/files.
+            if let Ok(meta) = fs::symlink_metadata(&link_path)
+                && meta.file_type().is_symlink()
+            {
+                let _ = fs::remove_file(&link_path);
+            }
             continue;
         };
         let Some(host_target) = user_dirs.path_for(root) else {
             continue;
         };
         reject_unrestricted_ancestor(host_target, &user_dirs.home)?;
-        ensure_safe_symlink(&profile_dir.join(win_rel), host_target)?;
+        ensure_safe_symlink(&link_path, host_target)?;
         mappings.push(WineProfileMapping {
             windows_relative: win_rel.to_owned(),
             host_target: host_target.clone(),
