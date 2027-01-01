@@ -1,0 +1,273 @@
+diff --git a/dlls/winewayland.drv/window.c b/dlls/winewayland.drv/window.c
+index 270fdfb..afd9b06 100644
+--- a/dlls/winewayland.drv/window.c
++++ b/dlls/winewayland.drv/window.c
+@@ -850,6 +850,64 @@ BOOL set_window_surface_contents(HWND hwnd, struct wayland_shm_buffer *shm_buffe
+         if (wayland_surface_reconfigure(wayland_surface))
+         {
+             wayland_surface_attach_shm(wayland_surface, shm_buffer, damage_region);
++            if (shm_buffer->format == WL_SHM_FORMAT_ARGB8888 &&
++                shm_buffer->map_data && shm_buffer->width > 0 && shm_buffer->height > 0 &&
++                (NtUserGetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED))
++            {
++                DWORD ex_style = NtUserGetWindowLongW(hwnd, GWL_EXSTYLE);
++                struct wl_region *input_rgn = wl_compositor_create_region(process_wayland.wl_compositor);
++                struct wl_region *opaque_rgn = wl_compositor_create_region(process_wayland.wl_compositor);
++                const uint32_t *pixels = (const uint32_t *)shm_buffer->map_data;
++                const int w = shm_buffer->width;
++                const int h = shm_buffer->height;
++                BOOL has_opaque = FALSE;
++                BOOL all_input = TRUE;
++
++                if (input_rgn && !(ex_style & WS_EX_TRANSPARENT))
++                {
++                    for (int y = 0; y < h; y++)
++                    {
++                        const uint32_t *row = pixels + y * w;
++                        int first = -1, last = -1;
++                        for (int x = 0; x < w; x++)
++                            if (row[x] & 0xff000000u) { first = x; break; }
++                        if (first < 0) { all_input = FALSE; continue; }
++                        for (int x = w - 1; x >= first; x--)
++                            if (row[x] & 0xff000000u) { last = x; break; }
++                        if (first > 0 || last < w - 1) all_input = FALSE;
++                        wl_region_add(input_rgn, first, y, last - first + 1, 1);
++                    }
++                    wl_surface_set_input_region(wayland_surface->wl_surface,
++                                                all_input ? NULL : input_rgn);
++                }
++                else if (input_rgn)
++                {
++                    wl_surface_set_input_region(wayland_surface->wl_surface, input_rgn);
++                }
++
++                if (opaque_rgn)
++                {
++                    for (int y = 0; y < h; y++)
++                    {
++                        const uint32_t *row = pixels + y * w;
++                        int x = 0;
++                        while (x < w)
++                        {
++                            while (x < w && (row[x] & 0xff000000u) != 0xff000000u) x++;
++                            if (x >= w) break;
++                            int x0 = x;
++                            while (x < w && (row[x] & 0xff000000u) == 0xff000000u) x++;
++                            wl_region_add(opaque_rgn, x0, y, x - x0, 1);
++                            has_opaque = TRUE;
++                        }
++                    }
++                    wl_surface_set_opaque_region(wayland_surface->wl_surface,
++                                                 has_opaque ? opaque_rgn : NULL);
++                }
++
++                if (input_rgn) wl_region_destroy(input_rgn);
++                if (opaque_rgn) wl_region_destroy(opaque_rgn);
++            }
+             wl_surface_commit(wayland_surface->wl_surface);
+             committed = TRUE;
+         }
+diff --git a/dlls/winex11.drv/bitblt.c b/dlls/winex11.drv/bitblt.c
+index 1f91040..7c3a5e0 100644
+--- a/dlls/winex11.drv/bitblt.c
++++ b/dlls/winex11.drv/bitblt.c
+@@ -1589,6 +1589,12 @@ struct x11drv_window_surface
+     GC                    gc;
+     struct x11drv_image  *image;
+     BOOL                  byteswap;
++    XRectangle           *alpha_rects;
++    int                   alpha_rect_count;
++    int                   alpha_rect_cap;
++    BOOL                  alpha_shape_valid;
++    BOOL                  alpha_shape_full;
++    BOOL                  alpha_shape_input_empty;
+ };
+ 
+ static struct x11drv_window_surface *get_x11_surface( struct window_surface *surface )
+@@ -1848,6 +1854,178 @@ static BOOL x11drv_surface_flush( struct window_surface *window_surface, const R
+ #endif /* HAVE_LIBXSHAPE */
+     }
+ 
++#ifdef HAVE_LIBXSHAPE
++    if (alpha_mask && !shape_bits && color_info->bmiHeader.biBitCount == 32)
++    {
++        DWORD ex_style = NtUserGetWindowLongW( window_surface->hwnd, GWL_EXSTYLE );
++        if (ex_style & WS_EX_LAYERED)
++        {
++            XWindowAttributes xattr;
++            int w = rect->right - rect->left;
++            int h = rect->bottom - rect->top;
++            if (XGetWindowAttributes( gdi_display, surface->window, &xattr ))
++            {
++                if (xattr.width > 0 && xattr.width < w) w = xattr.width;
++                if (xattr.height > 0 && xattr.height < h) h = xattr.height;
++            }
++            const int max_w = color_info->bmiHeader.biWidth;
++            const int max_h = abs( color_info->bmiHeader.biHeight );
++            const int cw = w < max_w ? w : max_w;
++            const int ch = h < max_h ? h : max_h;
++            const int stride = ximage->bytes_per_line / 4;
++            const unsigned int *pixels = (const unsigned int *)ximage->data;
++            const BOOL click_through = (ex_style & WS_EX_TRANSPARENT) != 0;
++            const int MAX_RECTS = 512;
++            XRectangle stack_rects[MAX_RECTS];
++            int count = 0;
++            BOOL overflow = FALSE;
++
++            for (int y = 0; y < ch && !overflow; y++)
++            {
++                const unsigned int *row = pixels + y * stride;
++                int x = 0;
++                while (x < cw)
++                {
++                    while (x < cw && !(row[x] & alpha_mask)) x++;
++                    if (x >= cw) break;
++                    int x0 = x;
++                    while (x < cw && (row[x] & alpha_mask)) x++;
++                    /* Coalesce vertically with previous rect if exact same horizontal span */
++                    if (count > 0 && stack_rects[count - 1].x == x0 &&
++                        stack_rects[count - 1].width == (x - x0) &&
++                        stack_rects[count - 1].y + stack_rects[count - 1].height == y)
++                    {
++                        stack_rects[count - 1].height++;
++                    }
++                    else if (count < MAX_RECTS)
++                    {
++                        stack_rects[count].x = x0;
++                        stack_rects[count].y = y;
++                        stack_rects[count].width = x - x0;
++                        stack_rects[count].height = 1;
++                        count++;
++                    }
++                    else
++                    {
++                        overflow = TRUE;
++                        break;
++                    }
++                }
++            }
++
++            if (overflow)
++            {
++                /* Fallback: bounded one-span-per-row bounding hull (O(height)) */
++                count = 0;
++                for (int y = 0; y < ch; y++)
++                {
++                    const unsigned int *row = pixels + y * stride;
++                    int first = -1, last = -1;
++                    for (int x = 0; x < cw; x++)
++                    {
++                        if (row[x] & alpha_mask) { first = x; break; }
++                    }
++                    if (first < 0) continue;
++                    for (int x = cw - 1; x >= first; x--)
++                    {
++                        if (row[x] & alpha_mask) { last = x; break; }
++                    }
++                    int rw = last - first + 1;
++                    if (count > 0 && stack_rects[count - 1].x == first &&
++                        stack_rects[count - 1].width == rw &&
++                        stack_rects[count - 1].y + stack_rects[count - 1].height == y)
++                    {
++                        stack_rects[count - 1].height++;
++                    }
++                    else if (count < MAX_RECTS)
++                    {
++                        stack_rects[count].x = first;
++                        stack_rects[count].y = y;
++                        stack_rects[count].width = rw;
++                        stack_rects[count].height = 1;
++                        count++;
++                    }
++                    else
++                    {
++                        /* Merge into last rect conservatively to never clip visible pixels */
++                        XRectangle *prev = &stack_rects[count - 1];
++                        int nx0 = prev->x < first ? prev->x : first;
++                        int nx1 = (prev->x + prev->width) > (first + rw) ? (prev->x + prev->width) : (first + rw);
++                        prev->x = nx0;
++                        prev->width = nx1 - nx0;
++                        prev->height = (y - prev->y) + 1;
++                    }
++                }
++            }
++
++            BOOL is_full = (count == 1 && stack_rects[0].x == 0 && stack_rects[0].y == 0 &&
++                            stack_rects[0].width == cw && stack_rects[0].height == ch);
++            BOOL unchanged = surface->alpha_shape_valid &&
++                             surface->alpha_shape_full == is_full &&
++                             surface->alpha_shape_input_empty == click_through &&
++                             surface->alpha_rect_count == count &&
++                             (is_full || count == 0 ||
++                              !memcmp( surface->alpha_rects, stack_rects, count * sizeof(XRectangle) ));
++
++            if (!unchanged)
++            {
++                if (is_full)
++                {
++                    XShapeCombineMask( gdi_display, surface->window, ShapeBounding, 0, 0, None, ShapeSet );
++                    if (click_through)
++                    {
++                        static XRectangle empty_rect;
++                        XShapeCombineRectangles( gdi_display, surface->window, ShapeInput, 0, 0,
++                                                 &empty_rect, 1, ShapeSet, YXBanded );
++                    }
++                    else
++                        XShapeCombineMask( gdi_display, surface->window, ShapeInput, 0, 0, None, ShapeSet );
++                }
++                else if (count == 0)
++                {
++                    static XRectangle empty_rect;
++                    XShapeCombineRectangles( gdi_display, surface->window, ShapeBounding, 0, 0,
++                                             &empty_rect, 1, ShapeSet, YXBanded );
++                    XShapeCombineRectangles( gdi_display, surface->window, ShapeInput, 0, 0,
++                                             &empty_rect, 1, ShapeSet, YXBanded );
++                }
++                else
++                {
++                    XShapeCombineRectangles( gdi_display, surface->window, ShapeBounding,
++                                             rect->left, rect->top, stack_rects, count,
++                                             ShapeSet, YXBanded );
++                    if (click_through)
++                    {
++                        static XRectangle empty_rect;
++                        XShapeCombineRectangles( gdi_display, surface->window, ShapeInput, 0, 0,
++                                                 &empty_rect, 1, ShapeSet, YXBanded );
++                    }
++                    else
++                        XShapeCombineRectangles( gdi_display, surface->window, ShapeInput,
++                                                 rect->left, rect->top, stack_rects, count,
++                                                 ShapeSet, YXBanded );
++                }
++
++                if (count > surface->alpha_rect_cap)
++                {
++                    XRectangle *new_buf = realloc( surface->alpha_rects, count * sizeof(XRectangle) );
++                    if (new_buf)
++                    {
++                        surface->alpha_rects = new_buf;
++                        surface->alpha_rect_cap = count;
++                    }
++                }
++                if (surface->alpha_rects && count <= surface->alpha_rect_cap && count > 0)
++                    memcpy( surface->alpha_rects, stack_rects, count * sizeof(XRectangle) );
++                surface->alpha_rect_count = count;
++                surface->alpha_shape_full = is_full;
++                surface->alpha_shape_input_empty = click_through;
++                surface->alpha_shape_valid = TRUE;
++            }
++        }
++    }
++#endif /* HAVE_LIBXSHAPE */
++
+     if (!put_shm_image( ximage, &surface->image->shminfo, surface->window, surface->gc, rect, dirty ))
+         XPutImage( gdi_display, surface->window, surface->gc, ximage, dirty->left,
+                    dirty->top, rect->left + dirty->left, rect->top + dirty->top,
+@@ -1868,6 +2046,7 @@ static void x11drv_surface_destroy( struct window_surface *window_surface )
+     TRACE( "freeing %p\n", surface );
+     if (surface->gc) XFreeGC( gdi_display, surface->gc );
+     if (surface->image) x11drv_image_destroy( surface->image );
++    free( surface->alpha_rects );
+ }
+ 
+ static const struct window_surface_funcs x11drv_surface_funcs =

@@ -306,6 +306,21 @@
       "summary": "Audit standalone winevulkan fixes (excluding lsteamclient/VR/Steam-specific hooks).",
       "upstream_commit": null,
       "sha256": null
+    },
+    {
+      "id": "rill-layered-alpha-shapes",
+      "category": "wayland",
+      "path": "patches/wayland/0001-rill-layered-alpha-shapes.patch",
+      "source": "rill-original",
+      "source_ref": "wine-11.23",
+      "source_commit": "0e5a0441628b1f27f601d83148a9742388665588",
+      "source_path": "dlls/winex11.drv/bitblt.c,dlls/winewayland.drv/window.c",
+      "license": "LGPL-2.1-or-later",
+      "steam_runtime_required": false,
+      "status": "applied",
+      "summary": "Derive cached, bounded XShape (ShapeBounding/ShapeInput) and Wayland input/opaque regions from per-pixel alpha for WS_EX_LAYERED surfaces without altering app-reported window geometry.",
+      "upstream_commit": null,
+      "sha256": "e2847d27f6ac61039dfe1f8087f114842e05de6730b1526d6a147b7817397fc4"
     }
   ]
 }

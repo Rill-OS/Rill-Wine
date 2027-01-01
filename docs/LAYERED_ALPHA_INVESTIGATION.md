@@ -56,6 +56,22 @@ Raw `XGetImage` BGRA pixels at `x=272`:
    - Tiled on Hyprland XWayland (`floating=false`): [`native-x11-argb-hyprland.png`](screenshots/native-x11-argb-hyprland.png) — bottom half is **completely transparent** (cat wallpaper clearly visible).
    - Floating (`PMinSize|PMaxSize` equal, `floating=true`) on Hyprland XWayland at `(2760,560)`: desktop background at `(2760,810)` was `(22,22,22,255)`; native X11 ARGB bottom pixel rendered `(16,16,16,255)` (consistent with Hyprland's drop-shadow/backing darkening on floating XWayland windows rather than Wine's `A=0` write).
 
+## Independent Patch (`rill-layered-alpha-shapes`)
+- **Patch**: [`patches/wayland/0001-rill-layered-alpha-shapes.patch`](../patches/wayland/0001-rill-layered-alpha-shapes.patch) (registered in [`patches/series.json`](../patches/series.json), `LGPL-2.1-or-later`, SHA-256 `e2847d27f6ac61039dfe1f8087f114842e05de6730b1526d6a147b7817397fc4`).
+- **`winex11.drv/bitblt.c`**: Computes bounded, cached `XRectangle` silhouettes (`MAX_RECTS=512`, `O(height)` fallback) from non-zero alpha pixels for `WS_EX_LAYERED` per-pixel alpha windows; updates `ShapeBounding` and `ShapeInput` separately (respecting `WS_EX_TRANSPARENT` click-through and explicit `SetWindowRgn`).
+- **`winewayland.drv/window.c`**: Updates `wl_surface.set_input_region` (respecting `WS_EX_TRANSPARENT`) and strictly `alpha == 0xFF` `wl_surface.set_opaque_region` on `WL_SHM_FORMAT_ARGB8888` `WS_EX_LAYERED` surfaces without shrinking `xdg_surface` window geometry.
+- **Measured XShape verification on CapCut `9.4.0.4015.exe`**: `ShapeBounding` narrowed to 19 rounded-corner rects matching the visible dialog (`y=0..305`, excluding `y=306..480` inside the window). However, Hyprland `0.57.2`'s XWayland compositor still rendered opaque black `RGB(0,0,0,255)` at `y=350..450` ([capcut-94-layered-patch-xwayland.png](screenshots/capcut-94-layered-patch-xwayland.png)), confirming the remaining black box on XWayland is strictly compositor-side.
+
+## Regression Suite (`benchmarks/win32_layered_regression.c`)
+Covers: `opaque`, `transparent`, `partial`, `geometry_preserved`, `semitransparent`, `click_through`, `dynamic_expand`, `explicit_window_rgn`, and 60-frame `animated` transparency.
+
+| Build & Backend | Result | 60-Frame Animated Cost | Overhead / Frame |
+|---|---|---:|---:|
+| `baseline` (XWayland) | `TOTAL_FAILS=0` | `33.34 ms` (`0.556 ms/frame`) | — |
+| `layered` (XWayland) | `TOTAL_FAILS=0` | `41.65 ms` (`0.694 ms/frame`) | `+0.138 ms/frame` |
+| `baseline` (Native Wayland) | `TOTAL_FAILS=0` | `42.09 ms` (`0.702 ms/frame`) | — |
+| `layered` (Native Wayland) | `TOTAL_FAILS=0` | `56.31 ms` (`0.939 ms/frame`) | `+0.237 ms/frame` |
+
 ## Requirements for Rill-Compositor
 No Wine patch is required for this specific black region bug. To ensure Windows applications using `WS_EX_LAYERED` / `UpdateLayeredWindow` render properly without black boxes, **Rill-Compositor** must:
 1. **Honor per-pixel alpha on XWayland `depth=32` ARGB windows** regardless of `_NET_WM_WINDOW_TYPE` or `override_redirect=0`, compositing them as premultiplied ARGB rather than opaque XRGB.
