@@ -12,7 +12,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::model::{AppLayout, GrantSet, LogicalRoot, UserDirs};
-use crate::security::{AppFsError, AppFsResult};
+use crate::security::{
+    AppFsError, AppFsResult, ensure_no_symlink_ancestors, reject_unrestricted_ancestor,
+};
 
 /// Mapping of a single Windows profile folder to its native host directory.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,8 +98,10 @@ pub fn apply_wine_user_layout(
         return Err(AppFsError::InvalidAppId(wine_user.to_owned()));
     }
 
-    // Create managed app dirs (never touch or create unapproved personal user dirs).
-    for dir in [&layout.data_dir, &layout.config_dir, &layout.cache_dir] {
+    // Create standard native XDG app data subdirectories (no fictional directories).
+    let roaming_dir = layout.data_dir.join("Roaming");
+    let local_dir = layout.data_dir.join("Local");
+    for dir in [&roaming_dir, &local_dir, &layout.config_dir, &layout.cache_dir] {
         fs::create_dir_all(dir).map_err(|source| AppFsError::Io {
             path: dir.clone(),
             source,
@@ -113,24 +117,32 @@ pub fn apply_wine_user_layout(
         path: profile_dir.clone(),
         source,
     })?;
+    // Guard against symlinked ancestors inside drive_c/users/<user>.
+    ensure_no_symlink_ancestors(&profile_dir, &layout.runtime_compat_dir)?;
 
     let mut mappings = Vec::new();
 
-    // Always project AppData/Roaming -> app://data/, AppData/Local/cache -> app://cache/,
-    // AppData/Local/config -> app://config/ (supports hardcoded AppData paths!).
+    // Standard Windows AppData folders only (no fictional AppData/Local/RillConfig).
     let app_pairs = [
-        ("AppData/Roaming", &layout.data_dir),
-        ("AppData/Local/RillConfig", &layout.config_dir),
-        ("AppData/Local/Temp", &layout.cache_dir),
+        ("AppData/Roaming", &roaming_dir),
+        ("AppData/Local", &local_dir),
     ];
     for (rel, target) in app_pairs {
-        ensure_safe_symlink(&profile_dir.join(rel), target)?;
+        let link = profile_dir.join(rel);
+        ensure_safe_symlink(&link, target)?;
         mappings.push(WineProfileMapping {
             windows_relative: rel.to_owned(),
             host_target: target.clone(),
             read_only: false,
         });
     }
+    // Map standard AppData/Local/Temp to disposable XDG cache directory.
+    ensure_safe_symlink(&local_dir.join("Temp"), &layout.cache_dir)?;
+    mappings.push(WineProfileMapping {
+        windows_relative: "AppData/Local/Temp".to_owned(),
+        host_target: layout.cache_dir.clone(),
+        read_only: false,
+    });
 
     // Project ONLY explicitly granted user:// directories.
     let user_pairs = [
@@ -148,9 +160,7 @@ pub fn apply_wine_user_layout(
         let Some(host_target) = user_dirs.path_for(root) else {
             continue;
         };
-        if host_target == &user_dirs.home {
-            return Err(AppFsError::UnrestrictedHomeRejected(host_target.clone()));
-        }
+        reject_unrestricted_ancestor(host_target, &user_dirs.home)?;
         ensure_safe_symlink(&profile_dir.join(win_rel), host_target)?;
         mappings.push(WineProfileMapping {
             windows_relative: win_rel.to_owned(),

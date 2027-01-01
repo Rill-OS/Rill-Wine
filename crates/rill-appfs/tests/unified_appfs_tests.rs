@@ -3,8 +3,9 @@ use std::path::Path;
 
 use rill_appfs::{
     AppFsError, AppId, GrantSet, LogicalRoot, apply_wine_user_layout, build_app_mounts,
-    ensure_no_traversal, ensure_within_root, parse_xdg_user_dirs, render_user_shell_folders_reg,
-    resolve_app_layout, resolve_user_dirs,
+    ensure_no_overlapping_mounts, ensure_no_symlink_ancestors, ensure_no_traversal,
+    ensure_within_root, parse_xdg_user_dirs, reject_unrestricted_ancestor,
+    render_user_shell_folders_reg, resolve_app_layout, resolve_user_dirs,
 };
 use tempfile::tempdir;
 
@@ -136,14 +137,29 @@ fn wine_projection_shares_documents_persists_appdata_and_handles_unicode_spaces(
     fs::write(&wine_doc, "updated from wine").unwrap();
     assert_eq!(fs::read_to_string(docs.join(doc_name)).unwrap(), "updated from wine");
 
-    // Settings written to hardcoded AppData/Roaming persist in native app://data/
-    let wine_settings = layout
+    // Settings written to hardcoded AppData/Roaming and AppData/Local persist in native XDG data_dir
+    let wine_roaming = layout
         .runtime_compat_dir
         .join("drive_c/users/alice/AppData/Roaming/settings.ini");
-    fs::write(&wine_settings, "[ui]\ntheme=dark\n").unwrap();
+    fs::write(&wine_roaming, "[ui]\ntheme=dark\n").unwrap();
     assert_eq!(
-        fs::read_to_string(layout.data_dir.join("settings.ini")).unwrap(),
+        fs::read_to_string(layout.data_dir.join("Roaming/settings.ini")).unwrap(),
         "[ui]\ntheme=dark\n"
+    );
+    let wine_local = layout
+        .runtime_compat_dir
+        .join("drive_c/users/alice/AppData/Local/state.db");
+    fs::write(&wine_local, "local-state").unwrap();
+    assert_eq!(
+        fs::read_to_string(layout.data_dir.join("Local/state.db")).unwrap(),
+        "local-state"
+    );
+    // Ensure no fictional AppData/Local/RillConfig is introduced
+    assert!(
+        !layout
+            .runtime_compat_dir
+            .join("drive_c/users/alice/AppData/Local/RillConfig")
+            .exists()
     );
 
     // Uninstall never deletes personal documents
@@ -185,4 +201,36 @@ fn preserves_existing_non_empty_user_directory_in_prefix() {
     let err = apply_wine_user_layout(&layout, &dirs, &grants, "alice").unwrap_err();
     assert!(matches!(err, AppFsError::ExistingUserDataPreserved(_)));
     assert_eq!(fs::read(legacy_docs.join("important.doc")).unwrap(), b"keep-me");
+}
+
+#[test]
+fn rejects_unrestricted_ancestors_overlapping_mounts_and_symlink_ancestors() {
+    let tmp = tempdir().unwrap();
+    let home = tmp.path().join("home").join("alice");
+    fs::create_dir_all(&home).unwrap();
+
+    assert!(reject_unrestricted_ancestor(Path::new("/"), &home).is_err());
+    assert!(reject_unrestricted_ancestor(&home, &home).is_err());
+    assert!(reject_unrestricted_ancestor(home.parent().unwrap(), &home).is_err());
+    assert!(reject_unrestricted_ancestor(&home.join("Documents"), &home).is_ok());
+
+    assert!(
+        ensure_no_overlapping_mounts(&[
+            home.join("Documents"),
+            home.join("Documents/Subfolder"),
+        ])
+        .is_err()
+    );
+    assert!(
+        ensure_no_overlapping_mounts(&[home.join("Documents"), home.join("Downloads")]).is_ok()
+    );
+
+    let real = tmp.path().join("real_target");
+    fs::create_dir_all(&real).unwrap();
+    let base = tmp.path().join("managed");
+    fs::create_dir_all(&base).unwrap();
+    let sym = base.join("users");
+    std::os::unix::fs::symlink(&real, &sym).unwrap();
+    let err = ensure_no_symlink_ancestors(&sym.join("alice"), &base).unwrap_err();
+    assert!(matches!(err, AppFsError::SymlinkedAncestor { .. }));
 }

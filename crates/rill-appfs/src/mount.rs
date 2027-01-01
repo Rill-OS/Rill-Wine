@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::model::{AppLayout, GrantSet, LogicalRoot, UserDirs};
-use crate::security::{AppFsError, AppFsResult, ensure_no_traversal};
+use crate::security::{
+    AppFsResult, ensure_no_overlapping_mounts, ensure_no_traversal, reject_unrestricted_ancestor,
+};
 
 /// A single host-enforced bind mount for an application sandbox.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,10 +77,7 @@ pub fn build_app_mounts(
             continue;
         };
         ensure_no_traversal(host_path)?;
-        // Never allow a misconfigured XDG dir pointing at $HOME to expose all of $HOME.
-        if host_path == &user_dirs.home {
-            return Err(AppFsError::UnrestrictedHomeRejected(host_path.clone()));
-        }
+        reject_unrestricted_ancestor(host_path, &user_dirs.home)?;
         mounts.push(MountSpec {
             logical_root: root,
             host_path: host_path.clone(),
@@ -86,6 +85,9 @@ pub fn build_app_mounts(
             read_only,
         });
     }
+
+    let check_paths: Vec<PathBuf> = mounts.iter().map(|m| m.host_path.clone()).collect();
+    ensure_no_overlapping_mounts(&check_paths)?;
 
     Ok(mounts)
 }

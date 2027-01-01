@@ -23,8 +23,8 @@ Inspected directly in official WineHQ `wine-11.23`:
 | Logical Root | Host Location | Sandbox Mode | Wine Projection |
 | --- | --- | --- | --- |
 | `app://install/` | `$XDG_DATA_HOME/rill-bridge/apps/<id>` | **read-only** | Read-only app dir |
-| `app://data/` | `$XDG_DATA_HOME/rill-apps/<id>` | read-write | `AppData/Roaming` |
-| `app://config/` | `$XDG_CONFIG_HOME/rill-apps/<id>` | read-write | `AppData/Local/RillConfig` |
+| `app://data/` | `$XDG_DATA_HOME/rill-apps/<id>/{Roaming,Local}` | read-write | `AppData/Roaming`, `AppData/Local` |
+| `app://config/` | `$XDG_CONFIG_HOME/rill-apps/<id>` | read-write | Native XDG config dir |
 | `app://cache/` | `$XDG_CACHE_HOME/rill-apps/<id>` | read-write | `AppData/Local/Temp` |
 | `user://documents/` | `$XDG_DOCUMENTS_DIR` (`~/Documents`) | granted only | `Documents` |
 | `user://downloads/` | `$XDG_DOWNLOAD_DIR` (`~/Downloads`) | granted only | `Downloads` |
