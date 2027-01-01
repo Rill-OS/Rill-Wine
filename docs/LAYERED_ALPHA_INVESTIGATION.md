@@ -1,0 +1,59 @@
+# CapCut 9.4 Installer Black Region Investigation
+
+## Summary
+The solid black region appearing beneath the CapCut `9.4.0.4015` installer dialog (`544×481`) on XWayland is **not** part of the intended UI, **not** a CapCut defect, and **not** a Wine `winex11.drv` alpha-rendering defect.
+
+It is caused by **Hyprland `0.57.2` failing to alpha-blend an XWayland `depth=32` ARGB top-level window** (`override_redirect=0`, `_NET_WM_WINDOW_TYPE_NORMAL`). The exact same Wine `11.23` build renders the exact same window **completely transparently** when using `winewayland.drv` (Native Wayland).
+
+## Environment
+- **Installer**: `/home/aloo/Downloads/9.4.0.4015.exe` (`557238088` bytes, PE32+ x86-64 GUI, SHA-256 `8911b37a756aa8741be8e0489cd1500cf140968cafa09832c0fb48fab0188ce3`, Authenticode signed by `Bytedance Pte. Ltd.`, DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1).
+- **Wine builds tested**: Unmodified system `/usr/bin/wine` (`wine-11.23`) and stripped Rill-Wine `build/install/rill-wine-11.23-stripped/bin/wine` (`wine-11.23`).
+- **Compositor**: Hyprland `0.57.2` (commit `11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947`), `xwayland:force_zero_scaling = true`.
+- **Windows VM**: None available on this host; expected appearance confirmed directly from the Native Wayland render and raw `XGetImage` ARGB pixel data.
+
+## Evidence
+
+### 1. Window Styles & Dimensions (`WINEDEBUG=+win,+x11drv`)
+CapCut's installer creates a single top-level window (`hwnd 0x40072`) with:
+- `exstyle`: `WS_EX_CONTROLPARENT | WS_EX_LAYERED`
+- `style`: `0x94c20044` (`WS_POPUP | WS_VISIBLE | ...`)
+- Size: `544×481` (full expanded height when "More ∨" is opened; collapsed dialog occupies `y=0..304`).
+- Updated via `NtUserUpdateLayeredWindow` (`ULW_ALPHA`).
+- `winex11.drv` recreates the X11 window (`0x1000001` → `0x1000005` / `0x1200005`) using the ARGB visual (`argb 71`).
+
+### 2. X11 Window Attributes & Raw Drawable Pixels
+Direct `XGetWindowAttributes` and `XGetImage` on the mapped XWayland window (`0x1200005`):
+- `size=544x481 depth=32 override_redirect=0 map_state=2 class=1` (`InputOutput`)
+- `_NET_WM_WINDOW_TYPE = _NET_WM_WINDOW_TYPE_NORMAL`
+- `_MOTIF_WM_HINTS = 0x3, 0x2c, 0x0, 0x0, 0x0`
+- `_NET_WM_WINDOW_OPACITY = not found`
+
+Raw `XGetImage` BGRA pixels at `x=272`:
+| `y` | `R` | `G` | `B` | `A` | Meaning |
+|---:|---:|---:|---:|---:|---|
+| `10` | `27` | `27` | `28` | `255` | Opaque dialog body (`#1b1b1c`) |
+| `150` | `27` | `27` | `28` | `255` | Opaque dialog body |
+| `300` | `27` | `27` | `28` | `255` | Opaque dialog body |
+| `304` | `32` | `32` | `33` | `255` | 1px bottom border (`#202021`) |
+| `305` | `5` | `5` | `5` | `170` | Anti-aliased bottom edge |
+| `306` | `0` | `0` | `0` | `0` | **Fully transparent** |
+| `310` | `0` | `0` | `0` | `0` | **Fully transparent** |
+| `400` | `0` | `0` | `0` | `0` | **Fully transparent** |
+| `470` | `0` | `0` | `0` | `0` | **Fully transparent** |
+
+### 3. Screen Capture Comparison
+| Configuration | Captured Screenshot | Lower Region (`y=306..480`) |
+|---|---|---|
+| Unmodified WineHQ `11.23` (XWayland) | `docs/screenshots/capcut-94-winehq-xwayland.png` | Solid opaque black `RGB(0,0,0,255)` |
+| Rill-Wine `11.23` stripped (XWayland) | `docs/screenshots/capcut-94-installer.png` | Solid opaque black `RGB(0,0,0,255)` |
+| Rill-Wine `11.23` stripped (**Native Wayland**) | `docs/screenshots/capcut-94-wine-wayland.png` | **Completely transparent** (background readable through it) |
+
+## Minimal Reproducer
+Standalone Win32 test added at [`benchmarks/win32_layered_alpha_test.c`](../benchmarks/win32_layered_alpha_test.c). It creates a single `400×300` `WS_EX_LAYERED` window via `UpdateLayeredWindow` (`ULW_ALPHA`) where `y=0..149` is opaque `0xFF1B1B1C` and `y=150..299` is `0x00000000`.
+
+## Requirements for Rill-Compositor
+No Wine patch is required for this specific black region bug. To ensure Windows applications using `WS_EX_LAYERED` / `UpdateLayeredWindow` render properly without black boxes, **Rill-Compositor** must:
+1. **Honor per-pixel alpha on XWayland `depth=32` ARGB windows** regardless of `_NET_WM_WINDOW_TYPE` or `override_redirect=0`, compositing them as premultiplied ARGB rather than opaque XRGB.
+2. **Preserve `WL_SHM_FORMAT_ARGB8888` / premultiplied alpha** on native Wayland `xdg_toplevel` and `xdg_popup` surfaces (as Hyprland already does for `winewayland.drv`).
+3. **Never apply opaque rectangular background fills or drop shadows** behind transparent `depth=32` / `ARGB8888` windows unless driven by an explicit client-provided opaque region.
+4. **Support Wayland input-region pass-through** for transparent regions when provided via `wl_surface.set_input_region` / XShape input rects.
