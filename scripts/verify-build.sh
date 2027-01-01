@@ -54,6 +54,14 @@ if sha256(install_dir / "bin" / "wine") != manifest["binaries"]["wine_sha256"]:
 if sha256(install_dir / "bin" / "wineserver") != manifest["binaries"]["wineserver_sha256"]:
     errors.append("bin/wineserver SHA-256 does not match build manifest")
 
+# Verify recorded modified/key DLL digests when present (schema_version >= 2)
+for rel, expected_sha in manifest.get("dll_sha256", {}).items():
+    p = install_dir / rel
+    if not p.is_file():
+        errors.append(f"recorded DLL missing: {rel}")
+    elif sha256(p) != expected_sha:
+        errors.append(f"DLL SHA-256 mismatch for {rel}")
+
 # Check new WoW64 layout
 for rel in (
     "lib/wine/x86_64-unix/ntdll.so",

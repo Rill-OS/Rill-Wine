@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2027-01-01T18:31:38+00:00",
+  "runner": "build/install/rill-wine-11.23-baseline/bin/wine",
+  "probe_source": "benchmarks/d3d_probe.c",
+  "dxgi": {
+    "status": "ok",
+    "adapters": 1,
+    "adapter_0": {
+      "vendor_id": "0x8086",
+      "device_id": "0x0162",
+      "vram_mib": 1536,
+      "description": "Intel(R) HD Graphics 4000",
+      "note": "WineD3D default spoofed adapter name; host RTX 3050 Vulkan ICD is nvidia_icd.json while EGL logged 10de:25a2 driver (null)."
+    }
+  },
+  "d3d9": {
+    "status": "ok",
+    "init_ms": 18.48
+  },
+  "d3d11": {
+    "status": "ok",
+    "init_ms": 31.09,
+    "feature_level": "0xb100",
+    "clear_200x1280x720_ms": 0.04
+  },
+  "d3d12": {
+    "status": "ok",
+    "init_ms": 188.79
+  }
+}

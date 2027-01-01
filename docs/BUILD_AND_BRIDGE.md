@@ -49,9 +49,12 @@ Once installed, build and verify the unmodified baseline:
 - `bwrap` sandboxing and `systemd-run --user --scope` enabled (**never** passes `--no-sandbox` or `--no-scope`)
 
 Observed verification results on this host:
-1. Against `/usr/bin/wine` (`wine-11.23`): approved `wine v0.1.0` (`sha256: f37a57b4c0746edd870e9cf442390b929168a99dc3217592b64b00f29d2fde43`), `rill-bridge doctor --json` reported `healthy: true` (SQLite registry schema `v6`).
-2. Against our compiled WoW64 runner (`/home/aloo/rill/Rill-Wine/build/install/rill-wine-11.23-baseline/bin/wine`) launching `gdiplus_scale_bench_x64.exe`:
-   - `Rill-Bridge` imported the PE32+ executable cleanly and **correctly failed closed**:
-     `LaunchPlan command '/usr/bin/wine' is not in the host's approved runner allowlist`.
-   - Root cause in `Rill-Bridge` `v0.2.0`: `PluginSupervisor` intentionally scrubs host environment variables (including `RILL_BRIDGE_WINE_RUNNER`) and does not yet forward `--wine-runner` into the sandboxed `rill-plugin-wine` process argv.
-   - **Security preserved**: No sandbox or allowlist check was disabled. Forwarding an approved runner path explicitly inside `Rill-Bridge`'s `PluginSupervisor` is the proper follow-up fix in `Rill-Bridge`.
+1. Against `/usr/bin/wine` (`wine-11.23`): approved `wine v0.1.0`, `rill-bridge doctor --json` reported `healthy: true` (SQLite registry schema `v6`).
+2. **End-to-end Rill-Bridge integration fixed (commit in `Rill-Bridge`)**:
+   - `runtime_install_root()` in `rill-bridge-plugin-host/src/sandbox.rs` computes the read-only runtime prefix root for approved runners outside `/usr` (refusing `/` and shallow directories like `/opt` or `/home`).
+   - `PluginSupervisor::ensure_started` deterministically selects the approved Wine runner (preferring `RILL_BRIDGE_WINE_RUNNER` when approved, else non-`/usr` approved runner), passes `--wine-runner <path>` via explicit argv (preserving `cmd.env_clear()`), mounts the runtime install root read-only in the plugin `bwrap` sandbox, and restarts the plugin if the selected approved runner changes.
+   - `rill-bridge-core` and `rill-bridged` append the same read-only runtime install root as a host-controlled mount inside the application `bwrap` sandbox.
+   - Verified both architectures launch cleanly through `bwrap` + `systemd-run --user --scope` + SHA-256 plugin approval using `build/install/rill-wine-11.23-staging-gdiplus/bin/wine`:
+     - **64-bit (`x86_64`)**: `rill-wine-x64-smoke` (`gdiplus_scale_bench_x64.exe`) — `Launched via plugin 'wine'` (`pid=311747`)
+     - **32-bit WoW64 (`x86`)**: `rill-wine-x86-smoke` (`gdiplus_scale_bench_x86.exe`) — `Launched via plugin 'wine'` (`pid=312032`)
+   - All 27 tests in `rill-bridge-plugin-host` passed, including `runtime_install_root_handles_usr_shallow_and_custom_prefix`.

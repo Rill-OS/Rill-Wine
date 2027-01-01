@@ -102,17 +102,44 @@ echo "Jobs:        ${JOBS}"
   make install
 )
 
-# Record build provenance manifest inside the versioned install prefix
+# Record build provenance manifest (including modified/key DLL SHA-256 digests)
 DIFF_HASH="$(git -C "${UPSTREAM_DIR}" diff | sha256sum | awk '{print $1}')"
 WINE_SHA256="$(sha256sum "${INSTALL_DIR}/bin/wine" | awk '{print $1}')"
 WINESERVER_SHA256="$(sha256sum "${INSTALL_DIR}/bin/wineserver" | awk '{print $1}')"
 
 python3 - "${MANIFEST_PATH}" "${PROFILE}" "${PINNED_TAG}" "${ACTUAL_COMMIT}" \
   "${DIFF_HASH}" "${INSTALL_DIR}" "${WINE_SHA256}" "${WINESERVER_SHA256}" <<'PY'
-import datetime, json, sys
+import datetime, hashlib, json, sys
+from pathlib import Path
+
 out, profile, tag, commit, diff_hash, install_dir, wine_sha, server_sha = sys.argv[1:]
+root = Path(install_dir)
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+tracked_dlls = {}
+for rel in (
+    "lib/wine/x86_64-unix/ntdll.so",
+    "lib/wine/x86_64-windows/ntdll.dll",
+    "lib/wine/i386-windows/ntdll.dll",
+    "lib/wine/x86_64-windows/gdiplus.dll",
+    "lib/wine/i386-windows/gdiplus.dll",
+    "lib/wine/x86_64-windows/winewayland.drv",
+    "lib/wine/i386-windows/winewayland.drv",
+    "lib/wine/x86_64-windows/wined3d.dll",
+    "lib/wine/i386-windows/wined3d.dll",
+):
+    p = root / rel
+    if p.is_file():
+        tracked_dlls[rel] = sha256(p)
+
 payload = {
-    "schema_version": 1,
+    "schema_version": 2,
     "built_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     "profile": profile,
     "upstream_tag": tag,
@@ -124,6 +151,7 @@ payload = {
         "wine_sha256": wine_sha,
         "wineserver_sha256": server_sha,
     },
+    "dll_sha256": tracked_dlls,
 }
 with open(out, "w", encoding="utf-8") as fh:
     json.dump(payload, fh, indent=2)

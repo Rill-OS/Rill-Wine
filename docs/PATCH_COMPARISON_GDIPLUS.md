@@ -1,6 +1,9 @@
 # First Verified Patch Comparison: `staging-gdiplus-performance`
 
-Raw JSON record: [`benchmarks/results/gdiplus-patch-comparison.json`](../benchmarks/results/gdiplus-patch-comparison.json)
+Raw JSON records:
+- v2 alternating-order + pixel-exact checksum: [`benchmarks/results/gdiplus-v2-alternating.json`](../benchmarks/results/gdiplus-v2-alternating.json)
+- v1 initial comparison: [`benchmarks/results/gdiplus-patch-comparison.json`](../benchmarks/results/gdiplus-patch-comparison.json)
+- D3D9/D3D11/D3D12 probe: [`benchmarks/results/d3d-probe-wine-11.23.json`](../benchmarks/results/d3d-probe-wine-11.23.json)
 
 ## Patch Provenance
 
@@ -15,19 +18,32 @@ Raw JSON record: [`benchmarks/results/gdiplus-patch-comparison.json`](../benchma
 
 > **Candidate rejected during verification**: `staging-ntdll-apc-performance` (`0001-ntdll-Reuse-old-async-fileio-structures-if-possible.patch`) failed `git apply --check` against WineHQ `wine-11.23` because `alloc_fileio` was refactored upstream. It remains unimported (`status: "candidate"`).
 
-## Apples-to-Apples Benchmark Results
+## v2 Benchmark Results (Deterministic Non-Blank Image, Alternating Order, 5 Rounds)
 
-Benchmark source: [`benchmarks/gdiplus_scale_bench.c`](../benchmarks/gdiplus_scale_bench.c) (`InterpolationModeBilinear`, `512×512 → 1024×1024`, 20 iterations, 3 runs each).
+Benchmark source: [`benchmarks/gdiplus_scale_bench.c`](../benchmarks/gdiplus_scale_bench.c)
+- Source image: deterministic non-blank ARGB (`512×512`, gradient + XOR blue + checkerboard alpha)
+- Output: `1024×1024` `InterpolationModeBilinear`, 20 iterations per round, **alternating baseline/patched order across 5 rounds**
+- Every GDI+ API return status checked (`GpStatus == 0`)
+- Output pixel buffer verified via 64-bit FNV-1a checksum
 
-Both builds originate from the exact same pinned WineHQ `wine-11.23` source compiled with `--enable-archs=i386,x86_64` (new WoW64). Only `dlls/gdiplus/x86_64-windows/gdiplus.dll` and `dlls/gdiplus/i386-windows/gdiplus.dll` differ.
+| Architecture | Unmodified Baseline Median (ms) | Patched Median (ms) | Speedup | Reduction | Output FNV-1a64 Match |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `x64` | **865.71** (mean `861.19`) | **701.92** (mean `719.26`) | **1.23×** | **−18.9%** | **EXACT** (`378c4daa11c59a1d`) |
+| `x86` (WoW64) | **1999.22** (mean `2184.11`) | **1004.13** (mean `1007.37`) | **1.99×** | **−49.8%** | **EXACT** (`378c4daa11c59a1d`) |
 
-| Architecture | Unmodified Baseline (ms) | Patched (ms) | Speedup | Reduction |
-| --- | ---: | ---: | ---: | ---: |
-| `x64` | **644** (`644, 644, 595`) | **402** (`402, 402, 402`) | **1.60×** | **−37.6%** |
-| `x86` (WoW64) | **1688** (`1688, 1703, 1688`) | **675** (`692, 675, 675`) | **2.50×** | **−60.0%** |
+> Note: v1 (blank source image, 3 sequential runs) showed `1.60×` (`x64`) and `2.50×` (`WoW64`). The v2 non-blank alternating-order figures (`1.23×` / `1.99×`) are the authoritative reference.
 
-## Regressions & Notes
+## D3D9 / D3D11 / D3D12 Host Probe (`wine-11.23`)
 
-- **Improvements**: Significant GDI+ scaling speedup on both 64-bit (**1.60×**) and 32-bit WoW64 (**2.50×**), directly benefiting desktop apps, creative/imaging tools, .NET WinForms UIs, installers, and game launchers.
-- **Regressions**: None observed in the GDI+ workload. Outside `dlls/gdiplus`, binaries are identical to the baseline.
-- **Remaining gap**: Native Wayland `egl: failed to create dri2 screen` / `xdg_toplevel_icon_manager_v1` warnings and D3D9/11/12 FPS benchmarks remain open for the next iteration.
+Source: [`benchmarks/d3d_probe.c`](../benchmarks/d3d_probe.c)
+
+| API | Status | Timing | Notes |
+| --- | --- | --- | --- |
+| `DXGI` | **OK** | `1` adapter | `vendor=0x8086 device=0x0162 vram_mib=1536` (`Intel(R) HD Graphics 4000`, WineD3D default) |
+| `D3D9` | **OK** | `init_ms=18.48` | `Direct3DCreate9` succeeded |
+| `D3D11` | **OK** | `init_ms=31.09`, `clear_200x1280x720_ms=0.04` | Feature level `0xb100` |
+| `D3D12` | **OK** | `init_ms=188.79` | `D3D12CreateDevice` succeeded |
+
+## Manifest Verification (Schema v2)
+
+`rill-build-manifest.json` now records SHA-256 checksums for both executables (`bin/wine`, `bin/wineserver`) and key/modified DLLs (`ntdll.so`, `ntdll.dll`, `gdiplus.dll`, `winewayland.drv`, `wined3d.dll` for both `x86_64` and `i386`). Both `rill-wine-11.23-baseline` and `rill-wine-11.23-staging-gdiplus` pass `scripts/verify-build.sh`.

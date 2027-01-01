@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "rounds": 5,
+  "iterations_per_run": 20,
+  "alternating_order": true,
+  "workload": "Deterministic non-blank ARGB (gradient+checkerboard+alpha) 512x512 -> 1024x1024 bilinear",
+  "results": {
+    "x64": {
+      "baseline_samples_ms": [
+        865.71,
+        845.88,
+        868.32,
+        850.18,
+        875.84
+      ],
+      "baseline_median_ms": 865.71,
+      "baseline_mean_ms": 861.19,
+      "baseline_fnv1a64": [
+        "378c4daa11c59a1d"
+      ],
+      "patched_samples_ms": [
+        701.92,
+        737.98,
+        773.59,
+        683.61,
+        699.2
+      ],
+      "patched_median_ms": 701.92,
+      "patched_mean_ms": 719.26,
+      "patched_fnv1a64": [
+        "378c4daa11c59a1d"
+      ],
+      "pixel_exact_match": true,
+      "speedup_factor": 1.23,
+      "time_reduction_pct": 18.9
+    },
+    "x86_wow64": {
+      "baseline_samples_ms": [
+        1999.22,
+        1959.19,
+        1963.08,
+        2266.6,
+        2732.45
+      ],
+      "baseline_median_ms": 1999.22,
+      "baseline_mean_ms": 2184.11,
+      "baseline_fnv1a64": [
+        "378c4daa11c59a1d"
+      ],
+      "patched_samples_ms": [
+        1042.63,
+        961.53,
+        973.21,
+        1004.13,
+        1055.33
+      ],
+      "patched_median_ms": 1004.13,
+      "patched_mean_ms": 1007.37,
+      "patched_fnv1a64": [
+        "378c4daa11c59a1d"
+      ],
+      "pixel_exact_match": true,
+      "speedup_factor": 1.99,
+      "time_reduction_pct": 49.8
+    }
+  }
+}
