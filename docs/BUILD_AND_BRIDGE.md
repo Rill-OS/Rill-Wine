@@ -48,14 +48,10 @@ Once installed, build and verify the unmodified baseline:
 - Explicit `--allow-runner <path>` allowlist
 - `bwrap` sandboxing and `systemd-run --user --scope` enabled (**never** passes `--no-sandbox` or `--no-scope`)
 
-Validated on this host against `/usr/bin/wine` (`wine-11.23`):
-- `rill-bridge` approved `wine v0.1.0` (`sha256: f37a57b4c0746edd870e9cf442390b929168a99dc3217592b64b00f29d2fde43`).
-- `rill-bridge doctor --json` reported `healthy: true`, SQLite registry schema `v6`.
-
-Once the versioned WoW64 build is compiled, run it through Rill-Bridge with:
-
-```bash
-./scripts/run-with-rill-bridge.sh \
-  /home/aloo/rill/Rill-Wine/build/install/rill-wine-11.23-baseline/bin/wine \
-  my-app /path/to/app.exe
-```
+Observed verification results on this host:
+1. Against `/usr/bin/wine` (`wine-11.23`): approved `wine v0.1.0` (`sha256: f37a57b4c0746edd870e9cf442390b929168a99dc3217592b64b00f29d2fde43`), `rill-bridge doctor --json` reported `healthy: true` (SQLite registry schema `v6`).
+2. Against our compiled WoW64 runner (`/home/aloo/rill/Rill-Wine/build/install/rill-wine-11.23-baseline/bin/wine`) launching `gdiplus_scale_bench_x64.exe`:
+   - `Rill-Bridge` imported the PE32+ executable cleanly and **correctly failed closed**:
+     `LaunchPlan command '/usr/bin/wine' is not in the host's approved runner allowlist`.
+   - Root cause in `Rill-Bridge` `v0.2.0`: `PluginSupervisor` intentionally scrubs host environment variables (including `RILL_BRIDGE_WINE_RUNNER`) and does not yet forward `--wine-runner` into the sandboxed `rill-plugin-wine` process argv.
+   - **Security preserved**: No sandbox or allowlist check was disabled. Forwarding an approved runner path explicitly inside `Rill-Bridge`'s `PluginSupervisor` is the proper follow-up fix in `Rill-Bridge`.

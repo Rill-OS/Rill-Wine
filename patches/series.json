@@ -144,17 +144,18 @@
     {
       "id": "staging-gdiplus-performance",
       "category": "desktop",
-      "path": null,
+      "path": "patches/desktop/0001-staging-gdiplus-remove-ceilf-floorf-bilinear.patch",
       "source": "wine-staging",
       "source_ref": "v11.23",
       "source_commit": "79acd70acd56dc42838d3a4d34fe769dd1a39a0c",
       "source_path": "patches/gdiplus-Performance-Improvements",
       "license": "LGPL-2.1-or-later",
       "steam_runtime_required": false,
-      "status": "candidate",
-      "summary": "GDI+ rendering performance improvements for .NET WinForms and legacy desktop UIs.",
+      "status": "active",
+      "summary": "Remove ceilf/floorf calls from GDI+ bilinear scaler (wine-staging v11.23).",
       "upstream_commit": null,
-      "sha256": null
+      "sha256": "513cccf90c047b15c01cfd8950734692dc6d5850236621a32b4f5acce0164502",
+      "author": "Dmitry Timoshkov <dmitry@baikal.ru>"
     },
     {
       "id": "staging-shell32-iconcache",

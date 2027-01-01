@@ -6,6 +6,10 @@
     "license": "LGPL-2.1-or-later",
     "pinned_tag": "wine-11.23",
     "pinned_commit": "f915d95aac99285ad3fc281045c9ef8e535c39f3",
+    "release_tarball": {
+      "url": "https://dl.winehq.org/wine/source/11.x/wine-11.23.tar.xz",
+      "sha256": "b3eeee8837383b3eefb65e5b95851a2568d1dc54702cb100207dd0082b1a227f"
+    },
     "tracked_rc": {
       "tag": "wine-12.0-rc3",
       "commit": "2578fa8d52380cde71faae923be60e35be48050d"

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2027-01-01T18:12:52+00:00",
+  "patch": {
+    "id": "staging-gdiplus-performance",
+    "path": "patches/desktop/0001-staging-gdiplus-remove-ceilf-floorf-bilinear.patch",
+    "source": "wine-staging",
+    "source_ref": "v11.23",
+    "source_commit": "79acd70acd56dc42838d3a4d34fe769dd1a39a0c",
+    "author": "Dmitry Timoshkov <dmitry@baikal.ru>",
+    "license": "LGPL-2.1-or-later",
+    "sha256": "513cccf90c047b15c01cfd8950734692dc6d5850236621a32b4f5acce0164502"
+  },
+  "baseline_build": {
+    "install_dir": "build/install/rill-wine-11.23-baseline",
+    "upstream_tag": "wine-11.23",
+    "upstream_commit": "f915d95aac99285ad3fc281045c9ef8e535c39f3",
+    "wow64_mode": "--enable-archs=i386,x86_64",
+    "wine_sha256": "793c8bd1f953691d47ab50a7a2b9fb3ce3c930eecd51a5b02b0a184e97834257"
+  },
+  "benchmark": {
+    "source": "benchmarks/gdiplus_scale_bench.c",
+    "workload": "GDI+ InterpolationModeBilinear 512x512 -> 1024x1024, 20 iterations",
+    "x64": {
+      "baseline_samples_ms": [644, 644, 595],
+      "baseline_median_ms": 644,
+      "patched_samples_ms": [402, 402, 402],
+      "patched_median_ms": 402,
+      "speedup_factor": 1.60,
+      "time_reduction_pct": 37.6
+    },
+    "x86_wow64": {
+      "baseline_samples_ms": [1688, 1703, 1688],
+      "baseline_median_ms": 1688,
+      "patched_samples_ms": [692, 675, 675],
+      "patched_median_ms": 675,
+      "speedup_factor": 2.50,
+      "time_reduction_pct": 60.0
+    }
+  },
+  "regressions_observed": "none in tested GDI+ workload; other workloads unchanged (only dlls/gdiplus modified)"
+}

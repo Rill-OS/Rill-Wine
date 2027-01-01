@@ -9,11 +9,11 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UPSTREAM_DIR="${REPO_ROOT}/.cache/upstream/wine"
 PROFILE="${1:-baseline}" # e.g. baseline, patched-<id>
 
-read -r PINNED_TAG PINNED_COMMIT < <(
+read -r PINNED_TAG PINNED_COMMIT TARBALL_SHA256 < <(
   python3 -c '
 import json, sys
 d = json.load(open(sys.argv[1]))["upstream"]
-print(d["pinned_tag"], d["pinned_commit"])
+print(d["pinned_tag"], d["pinned_commit"], d.get("release_tarball", {}).get("sha256", ""))
 ' "${REPO_ROOT}/upstream.json"
 )
 
@@ -55,14 +55,29 @@ if [[ ! -d "${UPSTREAM_DIR}/.git" ]]; then
 fi
 
 ACTUAL_COMMIT="$(git -C "${UPSTREAM_DIR}" rev-parse HEAD)"
+ORIGIN_KIND="git"
 if [[ "${ACTUAL_COMMIT}" != "${PINNED_COMMIT}" ]]; then
-  echo "ERROR: Upstream checkout is at ${ACTUAL_COMMIT}, expected ${PINNED_COMMIT}." >&2
-  exit 1
+  TARBALL_PATH="${REPO_ROOT}/.cache/upstream/${PINNED_TAG}.tar.xz"
+  EXPECTED_VER="Wine version ${PINNED_TAG#wine-}"
+  ACTUAL_VER="$(cat "${UPSTREAM_DIR}/VERSION" 2>/dev/null || true)"
+  if [[ -f "${TARBALL_PATH}" && -n "${TARBALL_SHA256}" && "${ACTUAL_VER}" == "${EXPECTED_VER}" ]]; then
+    ACTUAL_TAR_SHA="$(sha256sum "${TARBALL_PATH}" | awk '{print $1}')"
+    if [[ "${ACTUAL_TAR_SHA}" == "${TARBALL_SHA256}" ]]; then
+      ORIGIN_KIND="official-tarball"
+      ACTUAL_COMMIT="${PINNED_COMMIT}"
+    else
+      echo "ERROR: Tarball SHA-256 mismatch: got ${ACTUAL_TAR_SHA}, expected ${TARBALL_SHA256}." >&2
+      exit 1
+    fi
+  else
+    echo "ERROR: Upstream checkout is at ${ACTUAL_COMMIT}, expected ${PINNED_COMMIT} (or verified ${PINNED_TAG}.tar.xz)." >&2
+    exit 1
+  fi
 fi
 
 mkdir -p "${BUILD_DIR}" "${INSTALL_DIR}"
 
-echo "=== Building Rill-Wine (${PROFILE}) from ${PINNED_TAG} (${ACTUAL_COMMIT}) ==="
+echo "=== Building Rill-Wine (${PROFILE}) from ${PINNED_TAG} (${ACTUAL_COMMIT}, origin=${ORIGIN_KIND}) ==="
 echo "Build dir:   ${BUILD_DIR}"
 echo "Install dir: ${INSTALL_DIR}"
 echo "Jobs:        ${JOBS}"

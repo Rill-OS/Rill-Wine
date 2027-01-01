@@ -53,6 +53,7 @@ if [[ -n "${APP_EXE}" ]]; then
     --manifest "${PLUGIN_DIR}/plugin.toml" \
     --plugin-dir "${PLUGIN_DIR}" \
     --allow-runner "${RUNNER_BIN}" \
+    --wine-runner "${RUNNER_BIN}" \
     --disable-mono-gecko
 else
   "${RILL_BRIDGE_BIN}" doctor --json
