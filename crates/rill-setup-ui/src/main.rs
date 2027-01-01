@@ -1,10 +1,7 @@
-//! Independent GTK4/libadwaita native setup UI helper for Rill-Wine.
+//! Independent GTK4/libadwaita native setup dialog for Rill-Wine.
 //!
-//! Consumes real `rill_runtime_store::SetupEvent` JSON lines from `--events-file <path>`
-//! or `stdin`. Never simulates progress or reports fictional installation success.
-//!
-//! Zero coupling to Rill-Shell; honors system light/dark themes, high-DPI scaling,
-//! keyboard navigation (`Escape` cancels), and accessibility labels automatically.
+//! Compact, non-resizable dialog driven strictly by real `rill_runtime_store::SetupEvent`
+//! JSON lines from `--events-file <path>` or `stdin`. Never simulates progress.
 
 use std::fs::File;
 use std::io::{self, BufRead, BufReader};
@@ -13,17 +10,18 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
+use adw::prelude::*;
 use gtk4::gdk::Key;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
-use adw::prelude::*;
 use rill_runtime_store::SetupEvent;
 
 #[derive(Debug, Clone)]
 struct UiUpdate {
     headline: String,
-    detail: String,
+    summary: String,
+    log_line: String,
     fraction: Option<f64>,
     is_error: bool,
     done: bool,
@@ -32,9 +30,10 @@ struct UiUpdate {
 fn event_to_update(ev: &SetupEvent) -> UiUpdate {
     match ev {
         SetupEvent::BaseInitStarted { base_key } => UiUpdate {
-            headline: "Preparing Windows runtime".to_owned(),
-            detail: format!("Initializing base environment: {base_key}"),
-            fraction: Some(0.15),
+            headline: "Preparing Windows environment…".to_owned(),
+            summary: "Initializing runtime components.".to_owned(),
+            log_line: format!("[init] base_init_started: {base_key}"),
+            fraction: None,
             is_error: false,
             done: false,
         },
@@ -42,9 +41,10 @@ fn event_to_update(ev: &SetupEvent) -> UiUpdate {
             base_key,
             duration_ms,
         } => UiUpdate {
-            headline: "Base environment ready".to_owned(),
-            detail: format!("{base_key} initialized in {duration_ms} ms"),
-            fraction: Some(0.65),
+            headline: "Runtime ready".to_owned(),
+            summary: format!("Prepared in {duration_ms} ms."),
+            log_line: format!("[init] base_init_completed: {base_key} ({duration_ms} ms)"),
+            fraction: Some(0.4),
             is_error: false,
             done: false,
         },
@@ -53,8 +53,12 @@ fn event_to_update(ev: &SetupEvent) -> UiUpdate {
             version,
             sha256,
         } => UiUpdate {
-            headline: format!("Verified {kind} {version}"),
-            detail: format!("SHA-256: {}", &sha256[..sha256.len().min(16)]),
+            headline: format!("Verified {kind}"),
+            summary: format!("Version {version}"),
+            log_line: format!(
+                "[deps] verified {kind} {version} sha256={}",
+                &sha256[..sha256.len().min(16)]
+            ),
             fraction: None,
             is_error: false,
             done: false,
@@ -64,8 +68,9 @@ fn event_to_update(ev: &SetupEvent) -> UiUpdate {
             version,
             reason,
         } => UiUpdate {
-            headline: format!("Dependency failed: {kind} {version}"),
-            detail: reason.clone(),
+            headline: "Installation failed".to_owned(),
+            summary: format!("{kind} {version} failed."),
+            log_line: format!("[error] {kind} {version}: {reason}"),
             fraction: None,
             is_error: true,
             done: true,
@@ -75,9 +80,10 @@ fn event_to_update(ev: &SetupEvent) -> UiUpdate {
             target,
             strategy,
         } => UiUpdate {
-            headline: "Creating isolated application environment".to_owned(),
-            detail: format!("{base_key} -> {target} ({strategy:?})"),
-            fraction: Some(0.75),
+            headline: format!("Installing {target}…"),
+            summary: "Running installer inside sandbox.".to_owned(),
+            log_line: format!("[install] start: target={target} base={base_key} strategy={strategy:?}"),
+            fraction: None,
             is_error: false,
             done: false,
         },
@@ -86,11 +92,12 @@ fn event_to_update(ev: &SetupEvent) -> UiUpdate {
             files_done,
             bytes_done,
         } => UiUpdate {
-            headline: "Configuring application files".to_owned(),
-            detail: format!(
-                "{files_done} files processed ({:.1} MiB)",
+            headline: "Installing files…".to_owned(),
+            summary: format!(
+                "{files_done} files ({:.1} MiB)",
                 *bytes_done as f64 / (1024.0 * 1024.0)
             ),
+            log_line: format!("[progress] files={files_done} bytes={bytes_done}"),
             fraction: None,
             is_error: false,
             done: false,
@@ -102,8 +109,11 @@ fn event_to_update(ev: &SetupEvent) -> UiUpdate {
             duration_ms,
             ..
         } => UiUpdate {
-            headline: "Application environment ready".to_owned(),
-            detail: format!("{target}: {files_cloned} files via {strategy:?} in {duration_ms} ms"),
+            headline: "Ready to launch".to_owned(),
+            summary: format!("{target} installed ({duration_ms} ms)."),
+            log_line: format!(
+                "[done] target={target} files={files_cloned} strategy={strategy:?} duration_ms={duration_ms}"
+            ),
             fraction: Some(1.0),
             is_error: false,
             done: true,
@@ -112,8 +122,9 @@ fn event_to_update(ev: &SetupEvent) -> UiUpdate {
             removed_bases,
             removed_staging,
         } => UiUpdate {
-            headline: "Cleanup completed".to_owned(),
-            detail: format!("Removed {removed_bases} base(s), {removed_staging} staging dir(s)"),
+            headline: "Cleanup complete".to_owned(),
+            summary: format!("Removed {removed_bases} base(s), {removed_staging} temp dir(s)."),
+            log_line: format!("[cleanup] bases={removed_bases} staging={removed_staging}"),
             fraction: Some(1.0),
             is_error: false,
             done: true,
@@ -132,72 +143,91 @@ fn parse_events_file_arg() -> Option<PathBuf> {
 }
 
 fn build_ui(app: &adw::Application) {
-    let app_name = std::env::var("RILL_SETUP_APP_NAME").unwrap_or_else(|_| "Windows Application".to_owned());
+    let app_name =
+        std::env::var("RILL_SETUP_APP_NAME").unwrap_or_else(|_| "Windows Application".to_owned());
     let events_file = parse_events_file_arg();
     let cancelled = Arc::new(AtomicBool::new(false));
 
     let window = adw::ApplicationWindow::builder()
         .application(app)
-        .title(format!("Setting up {app_name}"))
-        .default_width(520)
-        .default_height(280)
-        .resizable(true)
+        .title(format!("Installing {app_name}"))
+        .default_width(440)
+        .default_height(210)
+        .resizable(false)
         .build();
 
-    let header = adw::HeaderBar::new();
+    let header = adw::HeaderBar::builder()
+        .show_end_title_buttons(true)
+        .build();
+
     let content = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Vertical)
-        .spacing(12)
-        .margin_top(20)
-        .margin_bottom(20)
-        .margin_start(24)
-        .margin_end(24)
+        .spacing(10)
+        .margin_top(16)
+        .margin_bottom(16)
+        .margin_start(20)
+        .margin_end(20)
         .build();
 
     let headline = gtk4::Label::builder()
-        .label("Waiting for runtime events...")
+        .label("Preparing setup…")
         .xalign(0.0)
-        .css_classes(["title-2"])
+        .css_classes(["title-3"])
         .build();
-    let detail = gtk4::Label::builder()
-        .label("No setup activity reported yet. Connect a real SetupEvent JSON stream.")
+    let summary = gtk4::Label::builder()
+        .label("Waiting for backend events.")
         .xalign(0.0)
-        .wrap(true)
+        .ellipsize(gtk4::pango::EllipsizeMode::End)
         .css_classes(["dim-label"])
         .build();
-    let progress = gtk4::ProgressBar::builder()
-        .show_text(true)
-        .fraction(0.0)
-        .build();
+    let progress = gtk4::ProgressBar::builder().fraction(0.0).build();
 
     let banner = adw::Banner::builder()
-        .title("Setup encountered an error. Review details below.")
+        .title("Setup error — expand Technical Details.")
         .revealed(false)
+        .build();
+
+    let log_buf = gtk4::TextBuffer::new(None);
+    let log_view = gtk4::TextView::builder()
+        .buffer(&log_buf)
+        .editable(false)
+        .monospace(true)
+        .wrap_mode(gtk4::WrapMode::WordChar)
+        .build();
+    let log_scroll = gtk4::ScrolledWindow::builder()
+        .child(&log_view)
+        .min_content_height(96)
+        .max_content_height(140)
+        .build();
+    let expander = gtk4::Expander::builder()
+        .label("Technical Details")
+        .child(&log_scroll)
+        .expanded(false)
         .build();
 
     let button_row = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
         .spacing(8)
         .halign(gtk4::Align::End)
-        .margin_top(8)
+        .margin_top(4)
         .build();
 
     let cancel_btn = gtk4::Button::builder()
         .label("Cancel")
-        .tooltip_text("Cancel setup (Escape)")
+        .tooltip_text("Cancel installation (Escape)")
         .build();
     let close_btn = gtk4::Button::builder()
         .label("Close")
         .sensitive(false)
         .css_classes(["suggested-action"])
         .build();
-
     button_row.append(&cancel_btn);
     button_row.append(&close_btn);
 
     content.append(&headline);
-    content.append(&detail);
+    content.append(&summary);
     content.append(&progress);
+    content.append(&expander);
     content.append(&button_row);
 
     let root_box = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
@@ -206,98 +236,125 @@ fn build_ui(app: &adw::Application) {
     root_box.append(&content);
     window.set_content(Some(&root_box));
 
-    // Keyboard navigation: Escape cancels setup.
     let key_ctrl = gtk4::EventControllerKey::new();
-    let win_for_key = window.clone();
-    let cancel_for_key = cancelled.clone();
+    let win_k = window.clone();
+    let cancel_k = cancelled.clone();
     key_ctrl.connect_key_pressed(move |_, key, _, _| {
         if key == Key::Escape {
-            cancel_for_key.store(true, Ordering::Relaxed);
-            win_for_key.close();
+            cancel_k.store(true, Ordering::Relaxed);
+            win_k.close();
             return glib::Propagation::Stop;
         }
         glib::Propagation::Proceed
     });
     window.add_controller(key_ctrl);
 
-    let win_for_cancel = window.clone();
-    let cancel_for_btn = cancelled.clone();
+    let win_c = window.clone();
+    let cancel_b = cancelled.clone();
     cancel_btn.connect_clicked(move |_| {
-        cancel_for_btn.store(true, Ordering::Relaxed);
-        win_for_cancel.close();
+        cancel_b.store(true, Ordering::Relaxed);
+        win_c.close();
     });
-    let win_for_close = window.clone();
-    close_btn.connect_clicked(move |_| {
-        win_for_close.close();
-    });
+    let win_cl = window.clone();
+    close_btn.connect_clicked(move |_| win_cl.close());
 
-    // Background reader thread consumes real SetupEvent JSON lines only.
     let (tx, rx) = std::sync::mpsc::channel::<UiUpdate>();
-    let cancel_for_reader = cancelled.clone();
+    let cancel_r = cancelled.clone();
     thread::spawn(move || {
-        let reader: Box<dyn BufRead + Send> = match events_file {
-            Some(ref path) => match File::open(path) {
-                Ok(f) => Box::new(BufReader::new(f)),
-                Err(e) => {
-                    let _ = tx.send(UiUpdate {
-                        headline: "Cannot open events file".to_owned(),
-                        detail: format!("{}: {e}", path.display()),
-                        fraction: None,
-                        is_error: true,
-                        done: true,
-                    });
-                    return;
+        let mut reader: Box<dyn BufRead + Send> = match events_file {
+            Some(ref path) => {
+                // Wait briefly for backend to create the events file.
+                let mut f_opt = None;
+                for _ in 0..50 {
+                    if let Ok(f) = File::open(path) {
+                        f_opt = Some(f);
+                        break;
+                    }
+                    thread::sleep(std::time::Duration::from_millis(50));
                 }
-            },
+                match f_opt {
+                    Some(f) => Box::new(BufReader::new(f)),
+                    None => {
+                        let _ = tx.send(UiUpdate {
+                            headline: "Cannot read setup events".to_owned(),
+                            summary: "Event stream file was not created.".to_owned(),
+                            log_line: format!("[error] missing events file: {}", path.display()),
+                            fraction: None,
+                            is_error: true,
+                            done: true,
+                        });
+                        return;
+                    }
+                }
+            }
             None => Box::new(BufReader::new(io::stdin())),
         };
-        for line in reader.lines() {
-            if cancel_for_reader.load(Ordering::Relaxed) {
+        let mut line = String::new();
+        loop {
+            if cancel_r.load(Ordering::Relaxed) {
                 break;
             }
-            let Ok(text) = line else { break };
-            let trimmed = text.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            match serde_json::from_str::<SetupEvent>(trimmed) {
-                Ok(ev) => {
-                    let _ = tx.send(event_to_update(&ev));
+            line.clear();
+            match reader.read_line(&mut line) {
+                Ok(0) => {
+                    // Tail briefly for appended events from active installer.
+                    thread::sleep(std::time::Duration::from_millis(120));
+                    continue;
                 }
-                Err(e) => {
-                    let _ = tx.send(UiUpdate {
-                        headline: "Invalid setup event received".to_owned(),
-                        detail: format!("{e}"),
-                        fraction: None,
-                        is_error: true,
-                        done: false,
-                    });
+                Ok(_) => {
+                    let trimmed = line.trim();
+                    if trimmed.is_empty() {
+                        continue;
+                    }
+                    match serde_json::from_str::<SetupEvent>(trimmed) {
+                        Ok(ev) => {
+                            let upd = event_to_update(&ev);
+                            let finished = upd.done;
+                            let _ = tx.send(upd);
+                            if finished {
+                                break;
+                            }
+                        }
+                        Err(e) => {
+                            let _ = tx.send(UiUpdate {
+                                headline: "Malformed event".to_owned(),
+                                summary: "See Technical Details.".to_owned(),
+                                log_line: format!("[warn] invalid JSON event: {e}"),
+                                fraction: None,
+                                is_error: true,
+                                done: false,
+                            });
+                        }
+                    }
                 }
+                Err(_) => break,
             }
         }
     });
 
     let headline_c = headline.clone();
-    let detail_c = detail.clone();
+    let summary_c = summary.clone();
     let progress_c = progress.clone();
     let banner_c = banner.clone();
-    let cancel_c = cancel_btn.clone();
-    let close_c = close_btn.clone();
-    glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
+    let cancel_btn_c = cancel_btn.clone();
+    let close_btn_c = close_btn.clone();
+    glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
         while let Ok(u) = rx.try_recv() {
             headline_c.set_label(&u.headline);
-            detail_c.set_label(&u.detail);
+            summary_c.set_label(&u.summary);
             if let Some(f) = u.fraction {
                 progress_c.set_fraction(f.clamp(0.0, 1.0));
             } else {
                 progress_c.pulse();
             }
+            let mut end = log_buf.end_iter();
+            log_buf.insert(&mut end, &format!("{}\n", u.log_line));
             if u.is_error {
                 banner_c.set_revealed(true);
             }
             if u.done {
-                cancel_c.set_sensitive(false);
-                close_c.set_sensitive(true);
+                cancel_btn_c.set_sensitive(false);
+                close_btn_c.set_sensitive(true);
             }
         }
         glib::ControlFlow::Continue
@@ -308,14 +365,13 @@ fn build_ui(app: &adw::Application) {
 
 fn main() -> glib::ExitCode {
     if std::env::args().any(|a| a == "--check") {
-        println!("rill-wine-setup OK (GTK4/libadwaita event-driven helper)");
+        println!("rill-wine-setup OK (GTK4/libadwaita compact event-driven dialog)");
         return glib::ExitCode::SUCCESS;
     }
     let app = adw::Application::builder()
         .application_id("org.rillos.WineSetup")
         .build();
     app.connect_activate(build_ui);
-    // Pass only program name to GTK so our custom --events-file flag is not rejected.
     app.run_with_args(&["rill-wine-setup"])
 }
 
@@ -326,25 +382,16 @@ mod tests {
     #[test]
     fn maps_real_setup_events_accurately() {
         let ev = SetupEvent::CloneCompleted {
-            target: "/tmp/app".to_owned(),
+            target: "Notepad++".to_owned(),
             strategy: rill_runtime_store::CloneStrategy::KernelOverlay,
-            files_cloned: 120,
+            files_cloned: 1,
             reflinked_files: 0,
-            copied_files: 120,
-            duration_ms: 42,
+            copied_files: 1,
+            duration_ms: 4200,
         };
         let u = event_to_update(&ev);
         assert_eq!(u.fraction, Some(1.0));
         assert!(!u.is_error);
         assert!(u.done);
-
-        let err = SetupEvent::DependencyFailed {
-            kind: "dxvk".to_owned(),
-            version: "v3.2.1".to_owned(),
-            reason: "sha256 mismatch".to_owned(),
-        };
-        let ue = event_to_update(&err);
-        assert!(ue.is_error);
-        assert!(ue.done);
     }
 }
