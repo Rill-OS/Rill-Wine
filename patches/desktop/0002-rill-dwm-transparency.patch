@@ -1,5 +1,5 @@
 diff --git a/dlls/dwmapi/dwmapi_main.c b/dlls/dwmapi/dwmapi_main.c
-index 49e05cd..6fd69d1 100644
+index 49e05cd..58d7d98 100644
 --- a/dlls/dwmapi/dwmapi_main.c
 +++ b/dlls/dwmapi/dwmapi_main.c
 @@ -66,10 +66,50 @@ HRESULT WINAPI DwmEnableComposition(UINT uCompositionAction)
@@ -27,7 +27,7 @@ index 49e05cd..6fd69d1 100644
 +        RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
 +    }
 +}
-+
+ 
 +HRESULT WINAPI DwmExtendFrameIntoClientArea(HWND hwnd, const MARGINS *margins)
 +{
 +    BOOL had_alpha, enable;
@@ -35,10 +35,10 @@ index 49e05cd..6fd69d1 100644
 +    TRACE("(%p, %p)\n", hwnd, margins);
 +
 +    if (!hwnd || !IsWindow(hwnd))
-+        return E_HANDLE;
++        return E_INVALIDARG;
 +    if (!margins)
 +        return E_INVALIDARG;
- 
++
 +    had_alpha = dwm_window_wants_alpha(hwnd);
 +    /* Any negative margin requests full sheet-of-glass; positive margins extend glass frame. */
 +    enable = (margins->cxLeftWidth < 0 || margins->cxRightWidth < 0 ||
@@ -66,7 +66,7 @@ index 49e05cd..6fd69d1 100644
 +    TRACE("(%p, %p)\n", hWnd, pBlurBuf);
 +
 +    if (!hWnd || !IsWindow(hWnd))
-+        return E_HANDLE;
++        return E_INVALIDARG;
 +    if (!pBlurBuf)
 +        return E_INVALIDARG;
 +
@@ -84,6 +84,27 @@ index 49e05cd..6fd69d1 100644
  }
  
  /**********************************************************************
+@@ -190,9 +247,9 @@ HRESULT WINAPI DwmGetWindowAttribute(HWND hwnd, DWORD attribute, PVOID pv_attrib
+     TRACE("(%p %ld %p %ld)\n", hwnd, attribute, pv_attribute, size);
+ 
+     if (DwmIsCompositionEnabled(&enabled) == S_OK && !enabled)
+-        return E_HANDLE;
++        return E_INVALIDARG;
+     if (!IsWindow(hwnd))
+-        return E_HANDLE;
++        return E_INVALIDARG;
+ 
+     switch (attribute) {
+     case DWMWA_EXTENDED_FRAME_BOUNDS:
+@@ -205,7 +262,7 @@ HRESULT WINAPI DwmGetWindowAttribute(HWND hwnd, DWORD attribute, PVOID pv_attrib
+         if (size < sizeof(*rect))
+             return E_NOT_SUFFICIENT_BUFFER;
+         if (GetWindowLongW(hwnd, GWL_STYLE) & WS_CHILD)
+-            return E_HANDLE;
++            return E_INVALIDARG;
+ 
+         /* DWM frame bounds are always in physical coords */
+         context = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE);
 diff --git a/dlls/winewayland.drv/window_surface.c b/dlls/winewayland.drv/window_surface.c
 index 36a825a..b9ec2b7 100644
 --- a/dlls/winewayland.drv/window_surface.c

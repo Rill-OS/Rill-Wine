@@ -1,0 +1,37 @@
+diff --git a/dlls/win32u/vulkan.c b/dlls/win32u/vulkan.c
+index 045a53a..452f9a6 100644
+--- a/dlls/win32u/vulkan.c
++++ b/dlls/win32u/vulkan.c
+@@ -1934,10 +1934,29 @@ static VkResult win32u_vkCreateSwapchainKHR( VkDevice client_device, const VkSwa
+ 
+     if (!(swapchain = calloc( 1, sizeof(*swapchain) ))) return VK_ERROR_OUT_OF_HOST_MEMORY;
+ 
+-    if ((res = device->p_vkCreateSwapchainKHR( device->host.device, &create_info_host, NULL, &host_swapchain )))
+     {
+-        free( swapchain );
+-        return res;
++        static const WCHAR dwm_blur_prop[] =
++            {'_','_','w','i','n','e','_','d','w','m','_','b','l','u','r','_','b','e','h','i','n','d',0};
++        static const WCHAR dwm_frame_prop[] =
++            {'_','_','w','i','n','e','_','d','w','m','_','f','r','a','m','e','_','a','l','p','h','a',0};
++        const char *opt_in = getenv( "RILL_DWM_VK_PREMULTIPLIED" );
++        BOOL dwm_alpha = NtUserGetProp( surface->hwnd, dwm_blur_prop ) != NULL ||
++                         NtUserGetProp( surface->hwnd, dwm_frame_prop ) != NULL;
++        VkCompositeAlphaFlagBitsKHR orig_alpha = create_info_host.compositeAlpha;
++
++        if (opt_in && opt_in[0] == '1' && dwm_alpha &&
++            (capabilities.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR))
++        {
++            TRACE( "win32u_vkCreateSwapchainKHR hwnd=%p opting into PRE_MULTIPLIED alpha (supported=0x%x orig=0x%x)\n",
++                   surface->hwnd, capabilities.supportedCompositeAlpha, orig_alpha );
++            create_info_host.compositeAlpha = VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
++        }
++
++        if ((res = device->p_vkCreateSwapchainKHR( device->host.device, &create_info_host, NULL, &host_swapchain )))
++        {
++            free( swapchain );
++            return res;
++        }
+     }
+ 
+     vulkan_object_init( &swapchain->obj.obj, host_swapchain );

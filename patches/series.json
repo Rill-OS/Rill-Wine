@@ -333,9 +333,24 @@
       "license": "LGPL-2.1-or-later",
       "steam_runtime_required": false,
       "status": "candidate",
-      "summary": "Experimental (inactive by default): track DwmEnableBlurBehindWindow and DwmExtendFrameIntoClientArea window state via window properties, validate HWND/pointer arguments (E_HANDLE/E_INVALIDARG), promote non-layered windows to ARGB visuals in winex11.drv (preserving alpha in GDI surfaces via dwm_alpha flag) and ARGB8888 SHM buffers in winewayland.drv, and restore default visual when disabled.",
+      "summary": "Experimental (inactive by default): track DwmEnableBlurBehindWindow and DwmExtendFrameIntoClientArea window state via window properties, validate HWND/pointer arguments (E_INVALIDARG), promote non-layered windows to ARGB visuals in winex11.drv (preserving alpha in GDI surfaces via dwm_alpha flag) and ARGB8888 SHM buffers in winewayland.drv, and restore default visual when disabled.",
       "upstream_commit": null,
-      "sha256": "779c7deeae98090e1ce8ca7edc5bce0ff7db1eef93e34c9d65bfca19bd65f597"
+      "sha256": "b04f7daac078d5ee0d03c08f835f96ba343d03f73ec4a3f2f51171bab64824ca"
+    },
+    {
+      "id": "rill-dwm-vk-premultiplied",
+      "category": "wayland",
+      "path": "patches/wayland/0002-rill-dwm-vk-premultiplied.patch",
+      "source": "rill-original",
+      "source_ref": "wine-11.23",
+      "source_commit": "f915d95aac99285ad3fc281045c9ef8e535c39f3",
+      "source_path": "dlls/win32u/vulkan.c",
+      "license": "LGPL-2.1-or-later",
+      "steam_runtime_required": false,
+      "status": "candidate",
+      "summary": "Experimental (inactive by default, opt-in via RILL_DWM_VK_PREMULTIPLIED=1): on DWM-transparent HWNDs only, selects VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR in win32u_vkCreateSwapchainKHR only when natively advertised in supportedCompositeAlpha (e.g. native Wayland). Never fakes capabilities or alters opaque swapchains.",
+      "upstream_commit": null,
+      "sha256": "f473b795395a4724590d37614062aebe232eec252cfb595fb7c4882b172f6ea7"
     }
   ]
 }

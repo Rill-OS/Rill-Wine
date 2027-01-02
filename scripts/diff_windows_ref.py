@@ -203,7 +203,19 @@ def cmd_capture(args: argparse.Namespace) -> int:
     return 0
 
 
-def classify_check(ref_val: dict[str, Any] | None, tgt_val: dict[str, Any] | None) -> str:
+def classify_check(
+    ref_val: dict[str, Any] | None,
+    tgt_val: dict[str, Any] | None,
+    check_name: str = "",
+    ref_checks: dict[str, Any] | None = None,
+) -> str:
+    # Dependent readback tests are SKIPPED (not FAILED) when swapchain creation
+    # was validly rejected on the reference platform (e.g. DXGI_ERROR_INVALID_CALL).
+    if ref_val is None and check_name.startswith("BackbufferReadback.") and ref_checks:
+        tag = check_name.split(".", 1)[1]
+        parent = ref_checks.get(f"CreateSwapChainForHwnd.{tag}") or ref_checks.get(f"CreateSwapChainForComposition.{tag}")
+        if parent and parent.get("hr") not in (None, "0x00000000"):
+            return "SKIPPED"
     if ref_val is None or tgt_val is None:
         return "FAILED"
     ref_unsup = bool(ref_val.get("unsupported"))
@@ -226,7 +238,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
     ref = json.loads(Path(args.ref).read_text(encoding="utf-8"))
     tgt = json.loads(Path(args.target).read_text(encoding="utf-8"))
 
-    counts = {"MATCH": 0, "UNSUPPORTED": 0, "DIVERGENCE": 0, "FAILED": 0}
+    counts = {"MATCH": 0, "SKIPPED": 0, "UNSUPPORTED": 0, "DIVERGENCE": 0, "FAILED": 0}
     rows: list[tuple[str, str, str, str, str]] = []
 
     all_suites = sorted(set(ref.get("suites", {})) | set(tgt.get("suites", {})))
@@ -242,7 +254,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
         for cname in sorted(set(rchecks) | set(tchecks)):
             rv = rchecks.get(cname)
             tv = tchecks.get(cname)
-            cls = classify_check(rv, tv)
+            cls = classify_check(rv, tv, check_name=cname, ref_checks=rchecks)
             counts[cls] += 1
             r_s = json.dumps({k: v for k, v in (rv or {}).items() if k != "unsupported"}, sort_keys=True)
             t_s = json.dumps({k: v for k, v in (tv or {}).items() if k != "unsupported"}, sort_keys=True)
@@ -255,7 +267,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
         f"- **Target**: `{tgt['environment']['os']}` (`{tgt['environment']['renderer']}`, headless=`{tgt['environment']['headless']}`)",
         f"- **Scope notice**: {ref['environment'].get('validation_scope', '')}",
         "",
-        f"**Summary**: `{counts['MATCH']}` MATCH · `{counts['UNSUPPORTED']}` UNSUPPORTED · `{counts['DIVERGENCE']}` DIVERGENCE · `{counts['FAILED']}` FAILED",
+        f"**Summary**: `{counts['MATCH']}` MATCH · `{counts['SKIPPED']}` SKIPPED · `{counts['UNSUPPORTED']}` UNSUPPORTED · `{counts['DIVERGENCE']}` DIVERGENCE · `{counts['FAILED']}` FAILED",
         "",
         "| Suite | Check | Status | Reference | Target |",
         "|---|---|---|---|---|",

@@ -1,9 +1,10 @@
 {
   "counts": {
     "MATCH": 22,
+    "SKIPPED": 1,
     "UNSUPPORTED": 0,
     "DIVERGENCE": 9,
-    "FAILED": 1
+    "FAILED": 0
   },
   "ref_env": {
     "os": "windows-2025 (Microsoft Windows NT 10.0.26100.0)",
@@ -161,7 +162,7 @@
     [
       "dxgi_alpha_matrix",
       "BackbufferReadback.STRAIGHT(2)",
-      "FAILED",
+      "SKIPPED",
       "{}",
       "{\"black\": [0, 0, 0, 255], \"red50\": [128, 0, 0, 128], \"transp\": [0, 0, 0, 0]}"
     ],

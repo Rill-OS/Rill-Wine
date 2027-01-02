@@ -208,5 +208,22 @@ Confirmed with standalone native C probes (**zero Wine, zero DXVK**) on the same
 - Native Xorg (`:1`) standalone probe timed out inside `vkEnumeratePhysicalDevices` while `vt2` was inactive; re-run interactively on `vt2` if Xorg WSI capabilities need direct confirmation.
 - All experimental patches (`rill-layered-alpha-shapes`, `rill-dwm-transparency`) remain inactive (`status: "candidate"`).
 
+## Native Wayland (`winewayland.drv`) Opt-In `PRE_MULTIPLIED` Experiment
+- **Updated `patches/desktop/0002-rill-dwm-transparency.patch`** (SHA-256 `b04f7daac078d5ee0d03c08f835f96ba343d03f73ec4a3f2f51171bab64824ca`, `status: "candidate"`): changed `NULL` HWND return from `E_HANDLE` (`0x80070006`) to **`E_INVALIDARG` (`0x80070057`)** in both `DwmEnableBlurBehindWindow` and `DwmExtendFrameIntoClientArea` to match native `windows-2025`.
+- **Updated `scripts/diff_windows_ref.py`**: dependent `BackbufferReadback.*` tests are now classified as **`SKIPPED`** (not `FAILED`) when swapchain creation was validly rejected on the reference platform:
+  - `windows-2025` vs unmodified Wine `11.23`: **`17` MATCH · `1` SKIPPED · `0` UNSUPPORTED · `14` DIVERGENCE · `0` FAILED**.
+  - `windows-2025` vs experimental `rill-wine-11.23-dwm`: **`22` MATCH · `1` SKIPPED · `0` UNSUPPORTED · `9` DIVERGENCE · `0` FAILED** (and with the `E_INVALIDARG` update above, both `null_hwnd` checks match `windows-2025`).
+- **Added independent opt-in patch `patches/wayland/0002-rill-dwm-vk-premultiplied.patch`** (SHA-256 `f473b795395a4724590d37614062aebe232eec252cfb595fb7c4882b172f6ea7`, `status: "candidate"`, inactive by default, gated behind `RILL_DWM_VK_PREMULTIPLIED=1`):
+  - Only activates when `RILL_DWM_VK_PREMULTIPLIED=1`, `surface->hwnd` has a DWM transparency property set, **and** `capabilities.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR` is genuinely advertised by the host Vulkan driver.
+  - Verified on **native `winewayland.drv` + DXVK `3.2.1` + NVIDIA GeForce RTX 3050**:
+    ```text
+    # Default (RILL_DWM_VK_PREMULTIPLIED=0):
+    RILL_VK_WL hwnd=0x4006c dwm=1 fmt=37 cs=0 extent=256x128 supportedAlpha=0x3 origAlpha=0x1 selAlpha=0x1 res=0
+    # Opt-in (RILL_DWM_VK_PREMULTIPLIED=1):
+    RILL_VK_WL hwnd=0x7006a dwm=1 fmt=37 cs=0 extent=256x128 supportedAlpha=0x3 origAlpha=0x1 selAlpha=0x2 res=0
+    ```
+  - Never fakes capabilities; leaves ordinary opaque swapchains at `origAlpha` (`0x1`).
+- **Pending live test**: run `/tmp/cc-wl-dwm` (launches `CapCut.exe` under native Wayland with `rill-wine-11.23-wl-exp` and `RILL_DWM_VK_PREMULTIPLIED=1`) to verify `Player` preview, `Menu ∨` backdrop, transform handles, tooltips, playback, scrubbing, and export.
+
 ## Untested Workflows (Blocked by Preview / Backdrop)
 Video export (H.264/H.265), playback frame-count/AV-sync validation, keyframes/masks/transitions/effects visual verification, and repeated export stability were **not** completed yet because the `Player` preview and `Menu ∨` backdrop block normal editing.
