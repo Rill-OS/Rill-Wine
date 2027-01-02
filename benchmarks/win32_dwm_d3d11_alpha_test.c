@@ -86,13 +86,22 @@ int main(int argc, char **argv)
     sd.Windowed = TRUE;
     sd.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
 
+    D3D_DRIVER_TYPE drv_type = D3D_DRIVER_TYPE_HARDWARE;
+    const char *warp_env = getenv("RILL_USE_WARP");
+    if (warp_env && warp_env[0] == '1') {
+        drv_type = D3D_DRIVER_TYPE_WARP;
+        printf("Renderer: D3D_DRIVER_TYPE_WARP (software)\n");
+    } else {
+        printf("Renderer: D3D_DRIVER_TYPE_HARDWARE\n");
+    }
+
     D3D_FEATURE_LEVEL fl_out = 0;
     ID3D11Device *dev = NULL;
     ID3D11DeviceContext *ctx = NULL;
     IDXGISwapChain *sc = NULL;
 
     HRESULT hr = D3D11CreateDeviceAndSwapChain(
-        NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, 0, NULL, 0,
+        NULL, drv_type, NULL, 0, NULL, 0,
         D3D11_SDK_VERSION, &sd, &sc, &dev, &fl_out, &ctx);
     printf("D3D11CreateDeviceAndSwapChain: hr=0x%08lx fl=0x%x\n",
            (unsigned long)hr, (unsigned)fl_out);

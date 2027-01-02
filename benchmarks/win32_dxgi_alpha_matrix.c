@@ -21,6 +21,7 @@
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -121,7 +122,15 @@ int main(void)
     ID3D11Device *dev = NULL;
     ID3D11DeviceContext *ctx = NULL;
     D3D_FEATURE_LEVEL fl = 0;
-    HRESULT hr = D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, 0,
+    D3D_DRIVER_TYPE drv_type = D3D_DRIVER_TYPE_HARDWARE;
+    const char *warp_env = getenv("RILL_USE_WARP");
+    if (warp_env && warp_env[0] == '1') {
+        drv_type = D3D_DRIVER_TYPE_WARP;
+        printf("Renderer: D3D_DRIVER_TYPE_WARP (software)\n");
+    } else {
+        printf("Renderer: D3D_DRIVER_TYPE_HARDWARE\n");
+    }
+    HRESULT hr = D3D11CreateDevice(NULL, drv_type, NULL, 0,
                                    NULL, 0, D3D11_SDK_VERSION, &dev, &fl, &ctx);
     if (FAILED(hr) || !dev) {
         fprintf(stderr, "D3D11CreateDevice failed hr=0x%08lx\n", (unsigned long)hr);

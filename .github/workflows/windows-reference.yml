@@ -1,0 +1,150 @@
+name: Windows Reference Tests (windows-2025 / WARP)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "benchmarks/win32_dwm_transparency_test.c"
+      - "benchmarks/win32_dxgi_alpha_matrix.c"
+      - "benchmarks/win32_dwm_d3d11_alpha_test.c"
+      - "benchmarks/win32_layered_regression.c"
+      - "scripts/diff_windows_ref.py"
+      - ".github/workflows/windows-reference.yml"
+  pull_request:
+    paths:
+      - "benchmarks/win32_dwm_transparency_test.c"
+      - "benchmarks/win32_dxgi_alpha_matrix.c"
+      - "benchmarks/win32_dwm_d3d11_alpha_test.c"
+      - "benchmarks/win32_layered_regression.c"
+      - "scripts/diff_windows_ref.py"
+      - ".github/workflows/windows-reference.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-2025-reference:
+    name: Native Windows API Reference (WARP, headless)
+    runs-on: windows-2025
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Rill-Wine
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 MinGW-w64 toolchain (links native Windows system DLLs)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile Win32, DWM, DXGI, and D3D11 reproducers
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/bin artifacts/logs artifacts/screenshots
+          gcc -O2 benchmarks/win32_dwm_transparency_test.c \
+            -o artifacts/bin/win32_dwm_transparency_test.exe \
+            -ldwmapi -luser32 -lgdi32 -lkernel32
+          gcc -O2 benchmarks/win32_dxgi_alpha_matrix.c \
+            -o artifacts/bin/win32_dxgi_alpha_matrix.exe \
+            -ld3d11 -ldxgi -ldwmapi -luser32 -lgdi32 -lkernel32 -luuid
+          gcc -O2 benchmarks/win32_dwm_d3d11_alpha_test.c \
+            -o artifacts/bin/win32_dwm_d3d11_alpha_test.exe \
+            -ld3d11 -ldxgi -ldwmapi -luser32 -lgdi32 -lkernel32 -luuid
+          gcc -O2 benchmarks/win32_layered_regression.c \
+            -o artifacts/bin/win32_layered_regression.exe \
+            -luser32 -lgdi32 -lkernel32 -lmsimg32
+
+      - name: Run reproducers against native Windows APIs (WARP software renderer)
+        shell: pwsh
+        env:
+          RILL_USE_WARP: "1"
+        run: |
+          $ErrorActionPreference = "Continue"
+          $suites = @(
+            @{ name = "dwm_transparency";   exe = "artifacts/bin/win32_dwm_transparency_test.exe"; args = @() },
+            @{ name = "dxgi_alpha_matrix";  exe = "artifacts/bin/win32_dxgi_alpha_matrix.exe";     args = @() },
+            @{ name = "d3d11_alpha";        exe = "artifacts/bin/win32_dwm_d3d11_alpha_test.exe";  args = @("1000") },
+            @{ name = "layered_regression"; exe = "artifacts/bin/win32_layered_regression.exe";    args = @() }
+          )
+
+          $exitCodes = @{}
+          foreach ($s in $suites) {
+            $log = "artifacts/logs/$($s.name).log"
+            Write-Host "=== Running $($s.name) (RILL_USE_WARP=1) ==="
+            & $s.exe @($s.args) *> $log
+            $rc = $LASTEXITCODE
+            $exitCodes[$s.name] = $rc
+            Write-Host "Exit code: $rc"
+            Get-Content $log | Select-Object -First 80
+          }
+          $exitCodes | ConvertTo-Json | Set-Content -Path "artifacts/logs/exit_codes.json" -Encoding utf8
+
+      - name: Best-effort desktop screenshot (headless runners usually unsupported)
+        shell: pwsh
+        run: |
+          try {
+            Add-Type -AssemblyName System.Windows.Forms
+            Add-Type -AssemblyName System.Drawing
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+            $bmp.Save("artifacts/screenshots/windows-2025-desktop.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose()
+            $bmp.Dispose()
+            Write-Host "Captured headless desktop screenshot."
+          } catch {
+            "Screenshot unavailable in headless CI session: $($_.Exception.Message)" |
+              Set-Content -Path "artifacts/screenshots/UNSUPPORTED.txt" -Encoding utf8
+            Write-Host "Screenshot skipped (headless session)."
+          }
+
+      - name: Build structured JSON reference report
+        shell: pwsh
+        run: |
+          $codes = Get-Content "artifacts/logs/exit_codes.json" | ConvertFrom-Json
+          $osver = [System.Environment]::OSVersion.VersionString
+          python scripts/diff_windows_ref.py capture `
+            --os-label "windows-2025 ($osver)" `
+            --renderer "WARP (software)" `
+            --headless `
+            --suite "dwm_transparency:$($codes.dwm_transparency):artifacts/logs/dwm_transparency.log" `
+            --suite "dxgi_alpha_matrix:$($codes.dxgi_alpha_matrix):artifacts/logs/dxgi_alpha_matrix.log" `
+            --suite "d3d11_alpha:$($codes.d3d11_alpha):artifacts/logs/d3d11_alpha.log" `
+            --suite "layered_regression:$($codes.layered_regression):artifacts/logs/layered_regression.log" `
+            --out "artifacts/windows-2025-reference.json"
+
+      - name: Summarize scope and results
+        shell: pwsh
+        run: |
+          $summary = @"
+          ## Windows Reference Run (`windows-2025`)
+          > **Scope**: Headless CI using Microsoft **WARP** software renderer (`D3D_DRIVER_TYPE_WARP`).
+          > This validates native Windows API contracts (HRESULTs, AlphaMode validation, staging readbacks).
+          > It does **not** constitute hardware GPU or interactive desktop compositor validation.
+          "@
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $summary
+          Get-Content "artifacts/windows-2025-reference.json" | ForEach-Object {
+            # Keep summary concise
+          }
+          python -c "import json; d=json.load(open('artifacts/windows-2025-reference.json')); print('### Suite Status'); [print(f'- `{k}`: `{v[\"status\"]}` (exit `{v[\"exit_code\"]}`)') for k,v in d['suites'].items()]" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload Windows reference artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-2025-reference-results
+          path: |
+            artifacts/windows-2025-reference.json
+            artifacts/logs/
+            artifacts/screenshots/
+          retention-days: 30
