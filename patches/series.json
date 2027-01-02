@@ -359,13 +359,13 @@
       "source": "rill-original",
       "source_ref": "wine-11.23",
       "source_commit": "f915d95aac99285ad3fc281045c9ef8e535c39f3",
-      "source_path": "dlls/win32u/window.c,dlls/winewayland.drv/wayland_surface.c",
+      "source_path": "dlls/winewayland.drv/window.c",
       "license": "LGPL-2.1-or-later",
       "steam_runtime_required": false,
       "status": "candidate",
-      "summary": "Experimental (inactive by default): guard against desynced pre-maximize toplevel origin (320,180) in both get_client_surface_rects() and wayland_surface_reconfigure_subsurface() so client and child overlay subsurfaces align pixel-for-pixel.",
+      "summary": "Experimental (inactive by default): in wayland_configure_window(), move maximized/fullscreen windows to monitor origin (0,0) instead of preserving stale pre-maximize SWP_NOMOVE offsets that desync client/visible rects, child subsurfaces, and pointer hit-testing.",
       "upstream_commit": null,
-      "sha256": "22b3e7d7bac5127bc756c3f6661d6939572e0bf546b8dbc499c3da0e5f1d5db0"
+      "sha256": "ce6512b4170000931fc31484f78f82969c281e0179cb978db5974ea72deb83cd"
     }
   ]
 }

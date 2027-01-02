@@ -1,55 +1,30 @@
-diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
-index 557b8b9..63c678c 100644
---- a/dlls/win32u/window.c
-+++ b/dlls/win32u/window.c
-@@ -346,11 +346,18 @@ static RECT get_client_surface_rects( HWND toplevel, HWND hwnd, RECT *monitor_re
+diff --git a/dlls/winewayland.drv/window.c b/dlls/winewayland.drv/window.c
+index 270fdfb..22863cf 100644
+--- a/dlls/winewayland.drv/window.c
++++ b/dlls/winewayland.drv/window.c
+@@ -579,7 +579,15 @@ static void wayland_configure_window(HWND hwnd)
  
-     *monitor_rect = map_dpi_rect( rect, dpi * scale.den, scale.num );
- 
--    /* use toplevel visible rect relative position, so drivers can then assume it */
--    OffsetRect( monitor_rect, monitor_rects.client.left - monitor_rects.visible.left,
--                monitor_rects.client.top - monitor_rects.visible.top );
--    OffsetRect( &rect, rects.client.left - rects.visible.left,
--                rects.client.top - rects.visible.top );
-+    /* use toplevel visible rect relative position, so drivers can then assume it.
-+     * Guard against desynced top-level rects where client origin is (0,0) while visible
-+     * retains an older screen origin (observed on Wayland), which would otherwise shift
-+     * client subsurfaces by (-visible.left, -visible.top). */
+     SetRect(&rect, 0, 0, width, height);
+     rect = map_rect_from_surface(surface, rect);
+-    OffsetRect(&rect, data->rects.window.left, data->rects.window.top);
++    /* Maximized/fullscreen surfaces occupy the monitor origin (0,0); do not keep a
++     * stale pre-maximize offset (e.g. (320,180)), which desyncs client/visible rects,
++     * child overlay subsurfaces, and pointer hit-testing. */
++    if (!(state & (WAYLAND_SURFACE_CONFIG_STATE_MAXIMIZED |
++                   WAYLAND_SURFACE_CONFIG_STATE_FULLSCREEN)))
 +    {
-+        int mox = max( 0, monitor_rects.client.left - monitor_rects.visible.left );
-+        int moy = max( 0, monitor_rects.client.top - monitor_rects.visible.top );
-+        int ox = max( 0, rects.client.left - rects.visible.left );
-+        int oy = max( 0, rects.client.top - rects.visible.top );
-+        OffsetRect( monitor_rect, mox, moy );
-+        OffsetRect( &rect, ox, oy );
++        OffsetRect(&rect, data->rects.window.left, data->rects.window.top);
++        flags |= SWP_NOMOVE;
 +    }
  
-     return rect;
- }
-diff --git a/dlls/winewayland.drv/wayland_surface.c b/dlls/winewayland.drv/wayland_surface.c
-index 9b6bcb5..d6032fd 100644
---- a/dlls/winewayland.drv/wayland_surface.c
-+++ b/dlls/winewayland.drv/wayland_surface.c
-@@ -858,8 +858,20 @@ static void wayland_surface_reconfigure_subsurface(struct wayland_surface *surfa
-     if ((owner_surface = owner_data->wayland_surface))
-     {
-         RECT rect = surface->window.rect;
--
--        OffsetRect(&rect, -owner_surface->window.rect.left, -owner_surface->window.rect.top);
-+        int ox = owner_surface->window.rect.left;
-+        int oy = owner_surface->window.rect.top;
-+
-+        /* Match get_client_surface_rects() guard: if owner_surface->window.rect retains
-+         * a stale pre-maximize origin (e.g. (320,180)) while the window origin is (0,0),
-+         * subtracting it shifts child subsurfaces negative (e.g. (553,79)->(233,-101)). */
-+        if ((owner_surface->current.state & (WAYLAND_SURFACE_CONFIG_STATE_MAXIMIZED |
-+                                             WAYLAND_SURFACE_CONFIG_STATE_FULLSCREEN)) &&
-+            (ox > 0 || oy > 0))
-+        {
-+            ox = 0;
-+            oy = 0;
-+        }
-+        OffsetRect(&rect, -ox, -oy);
-         rect = map_rect_to_surface(surface, rect);
+     wayland_win_data_release(data);
  
-         TRACE("hwnd=%p rect=%s\n", surface->hwnd, wine_dbgstr_rect(&rect));
+@@ -588,7 +596,7 @@ static void wayland_configure_window(HWND hwnd)
+     if (needs_enter_size_move) send_message(hwnd, WM_ENTERSIZEMOVE, 0, 0);
+     if (needs_exit_size_move) send_message(hwnd, WM_EXITSIZEMOVE, 0, 0);
+ 
+-    flags |= SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOMOVE;
++    flags |= SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER;
+     if (rect.left == rect.right || rect.bottom == rect.top) flags |= SWP_NOSIZE;
+ 
+     style = NtUserGetWindowLongW(hwnd, GWL_STYLE);
