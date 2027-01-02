@@ -119,8 +119,33 @@ Captured in `/tmp/capcut-api-trace.log` on hardware-accelerated native Xorg (`DI
     - `RILL_DWM_EXTEND` (`DwmExtendFrameIntoClientArea({-1,-1,-1,-1})`): `Depth=32`
     - `RILL_DWM_DISABLED` (enabled then disabled): `Depth=24`
     - `RILL_DWM_OPAQUE` (never opted in): `Depth=24`
-- **Next step / pending live test**:
-  - Test `rill-wine-11.23-dwm` with CapCut `9.4.0.4015` on native Xorg (`DISPLAY=:1` via `/tmp/cc-dwm`) to verify whether `0x1c00013` and `0x1a00b3a`/`0x1e00018` become `depth=32` and whether the black overlay clears — or whether DXVK's swapchain `alpha` / `VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR` is also required.
+- **Live CapCut `9.4.0.4015` verification against `rill-wine-11.23-dwm` (on `DISPLAY=:1`)**:
+  - Confirmed via `/proc/54878/maps` and `/proc/54933/maps` that **both** main `CapCut.exe` (`54878`) and CEF `gpu-process` (`54933`) loaded:
+    - `build/install/rill-wine-11.23-dwm/lib/wine/x86_64-unix/winex11.so`
+    - `build/install/rill-wine-11.23-dwm/lib/wine/x86_64-windows/dwmapi.dll`
+    - `capcut-94-xorg/drive_c/windows/system32/{d3d11,dxgi}.dll` (DXVK `3.2.1`)
+    - `/usr/lib/libvulkan.so.1.4.370`
+  - **Window depth audit (`xwininfo` on live `:1` session)**:
+    - `0x1a0000b` (`1920x1080`, `"CapCut"`): `depth=24`, `vis=0x21`
+    - `0x1800a0a` (`1920x1079`, child of `0x1a0000b`): `depth=24`, `vis=0x21`
+    - `0x1c00013` (`1x1`, `ovr=yes`, `_NET_WM_WINDOW_OPACITY=0`): `depth=24`, `vis=0x21`
+    - `0x1c00018` (`1920x1080`, child of `0x1c00013`): `depth=24`, `vis=0x21`
+    - `0x1c00014` (`100x30`, child of `0x1c00013`): `depth=24`, `vis=0x21`
+    - `0x1800b3f` (`1x1`, `ovr=yes`): `depth=24`, `vis=0x21`
+    - **Zero** CapCut windows were promoted to `depth=32`. In `winex11.drv/window.c`, `X11DRV_WindowPosChanged` guards promotion with `!data->embedded && !data->layered && !(ex_style & WS_EX_LAYERED)`, and the `1920x1080` overlay `0x1c00018` is a child window of `0x1c00013` (which has `_NET_WM_WINDOW_OPACITY=0`).
+- **GPU-rendered transparent overlay reproducer (`benchmarks/win32_dwm_d3d11_alpha_test.c`)**:
+  - Proven **identical** failure stage on both **WineD3D** and **DXVK `3.2.1`** even when the window **IS** `Depth=32`!
+    - `DwmEnableBlurBehindWindow` / `DwmExtendFrameIntoClientArea(-1)`: `S_OK` (`0x00000000`)
+    - `DXGI_FORMAT`: `B8G8R8A8_UNORM` (`87`)
+    - `DXGI_ALPHA_MODE`: `DXGI_ALPHA_MODE_IGNORE` (`3`)
+    - D3D11 backbuffer staging readback (before `Present`): **`R=0, G=0, B=0, A=0`** (both WineD3D and DXVK)
+    - X11 window `Depth` (with `rill-wine-11.23-dwm`): **`Depth=32`** (backdrop `Depth=24`)
+    - `XGetImage` on X11 backing surface (after `Present`): **`R=0, G=0, B=0, A=255`** (both WineD3D and DXVK!)
+  - **First stage where transparency becomes opaque**: `Present()` itself (presentation swapchain / `compositeAlpha` path).
+  - Wine `dxgi` explicitly ignores `AlphaMode` (`dlls/dxgi/swapchain.c:675,687`, `dlls/dxgi/utils.c:594`) and hardcodes `DXGI_ALPHA_MODE_IGNORE`.
+  - Wine `winevulkan` forwards `VkSwapchainCreateInfoKHR.compositeAlpha` straight through with zero override (`dlls/winevulkan/vulkan_thunks.c:30249`).
+  - No DXVK source checkout is present locally (only the prebuilt `dxvk-3.2.1.tar.gz` release tarball); instrumenting `supportedCompositeAlpha` / selected `compositeAlpha` requires building DXVK from source or a `winevulkan` trace shim.
+  - **No speculative patch applied.** `rill-dwm-transparency` remains experimental (`status: "candidate"`).
 
 ## Untested Workflows (Blocked by Preview / Backdrop)
 Video export (H.264/H.265), playback frame-count/AV-sync validation, keyframes/masks/transitions/effects visual verification, and repeated export stability were **not** completed yet because the `Player` preview and `Menu ∨` backdrop block normal editing.
