@@ -363,9 +363,9 @@
       "license": "LGPL-2.1-or-later",
       "steam_runtime_required": false,
       "status": "candidate",
-      "summary": "Experimental (inactive by default): in get_client_surface_rects(), fall back to true client coordinates when offsetting win->present_rect by stale pre-maximize toplevel rects.client produces negative subsurface origins on Wayland (fixes (-320,-180) shift).",
+      "summary": "Experimental (inactive by default): clamp negative (client - visible) origin offset in get_client_surface_rects() when toplevel client/visible rects desync on Wayland (fixes (-320,-180) and (-1114,-612) subsurface shift).",
       "upstream_commit": null,
-      "sha256": "dc10cd4b0e2a023484c821cbadbaeea1fa5fb67b23af00087322a85f41a4a830"
+      "sha256": "260e4d9cc745d95e76ecc05c6a2fb90228239e23071c7dd4d7bdd6457ed6b38b"
     }
   ]
 }
