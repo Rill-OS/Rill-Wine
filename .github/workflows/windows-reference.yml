@@ -133,10 +133,13 @@ jobs:
           > It does **not** constitute hardware GPU or interactive desktop compositor validation.
           "@
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $summary
-          Get-Content "artifacts/windows-2025-reference.json" | ForEach-Object {
-            # Keep summary concise
+          $report = Get-Content "artifacts/windows-2025-reference.json" | ConvertFrom-Json
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "`n### Suite Status"
+          foreach ($prop in $report.suites.PSObject.Properties) {
+            $k = $prop.Name
+            $v = $prop.Value
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "- ``$k``: ``$($v.status)`` (exit ``$($v.exit_code)``)"
           }
-          python -c "import json; d=json.load(open('artifacts/windows-2025-reference.json')); print('### Suite Status'); [print(f'- `{k}`: `{v[\"status\"]}` (exit `{v[\"exit_code\"]}`)') for k,v in d['suites'].items()]" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Upload Windows reference artifacts
         uses: actions/upload-artifact@v4
