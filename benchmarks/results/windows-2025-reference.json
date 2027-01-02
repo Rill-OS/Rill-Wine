@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "environment": {
+    "os": "windows-2025 (Microsoft Windows NT 10.0.26100.0)",
+    "renderer": "WARP (software)",
+    "headless": true,
+    "validation_scope": "software-rendered/headless API behavior only; NOT hardware GPU or interactive desktop validation"
+  },
+  "suites": {
+    "dwm_transparency": {
+      "exit_code": 0,
+      "status": "OK",
+      "checks": {
+        "DwmIsCompositionEnabled": {
+          "hr": "0x00000000",
+          "enabled": 1,
+          "unsupported": false
+        },
+        "DwmEnableBlurBehindWindow.full": {
+          "hr": "0x00000000",
+          "unsupported": false
+        },
+        "DwmEnableBlurBehindWindow.partial_rgn": {
+          "hr": "0x00000000",
+          "unsupported": false
+        },
+        "DwmEnableBlurBehindWindow.disable": {
+          "hr": "0x00000000",
+          "unsupported": false
+        },
+        "DwmEnableBlurBehindWindow.null_hwnd": {
+          "hr": "0x80070057",
+          "unsupported": false
+        },
+        "DwmExtendFrameIntoClientArea.zero": {
+          "hr": "0x00000000",
+          "unsupported": false
+        },
+        "DwmExtendFrameIntoClientArea.pos": {
+          "hr": "0x00000000",
+          "unsupported": false
+        },
+        "DwmExtendFrameIntoClientArea.neg1": {
+          "hr": "0x00000000",
+          "unsupported": false
+        },
+        "DwmExtendFrameIntoClientArea.null_hwnd": {
+          "hr": "0x80070057",
+          "unsupported": false
+        },
+        "Combined.BlurBehind": {
+          "hr": "0x00000000",
+          "unsupported": false
+        },
+        "Combined.ExtendFrame": {
+          "hr": "0x00000000",
+          "unsupported": false
+        }
+      }
+    },
+    "dxgi_alpha_matrix": {
+      "exit_code": 0,
+      "status": "OK",
+      "checks": {
+        "CreateSwapChain.legacy": {
+          "hr": "0x00000000",
+          "returned_alpha_mode": "IGNORE(3)",
+          "format": 87,
+          "unsupported": false
+        },
+        "CreateSwapChainForHwnd.UNSPECIFIED(0)": {
+          "hr": "0x00000000",
+          "returned_alpha_mode": "UNSPECIFIED(0)",
+          "format": 87,
+          "unsupported": false
+        },
+        "CreateSwapChainForHwnd.IGNORE(3)": {
+          "hr": "0x00000000",
+          "returned_alpha_mode": "IGNORE(3)",
+          "format": 87,
+          "unsupported": false
+        },
+        "CreateSwapChainForHwnd.PREMULTIPLIED(1)": {
+          "hr": "0x887a0001",
+          "returned_alpha_mode": null,
+          "format": null,
+          "unsupported": false
+        },
+        "CreateSwapChainForHwnd.STRAIGHT(2)": {
+          "hr": "0x887a0001",
+          "returned_alpha_mode": null,
+          "format": null,
+          "unsupported": false
+        },
+        "CreateSwapChainForComposition.UNSPECIFIED(0)": {
+          "hr": "0x00000000",
+          "returned_alpha_mode": "UNSPECIFIED(0)",
+          "format": 87,
+          "unsupported": false
+        },
+        "CreateSwapChainForComposition.IGNORE(3)": {
+          "hr": "0x00000000",
+          "returned_alpha_mode": "IGNORE(3)",
+          "format": 87,
+          "unsupported": false
+        },
+        "CreateSwapChainForComposition.PREMULTIPLIED(1)": {
+          "hr": "0x00000000",
+          "returned_alpha_mode": "PREMULTIPLIED(1)",
+          "format": 87,
+          "unsupported": false
+        },
+        "CreateSwapChainForComposition.STRAIGHT(2)": {
+          "hr": "0x887a0001",
+          "returned_alpha_mode": null,
+          "format": null,
+          "unsupported": false
+        },
+        "BackbufferReadback.Legacy": {
+          "black": [
+            0,
+            0,
+            0,
+            255
+          ],
+          "transp": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "red50": [
+            128,
+            0,
+            0,
+            128
+          ],
+          "unsupported": false
+        },
+        "BackbufferReadback.UNSPECIFIED(0)": {
+          "black": [
+            0,
+            0,
+            0,
+            255
+          ],
+          "transp": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "red50": [
+            128,
+            0,
+            0,
+            128
+          ],
+          "unsupported": false
+        },
+        "BackbufferReadback.IGNORE(3)": {
+          "black": [
+            0,
+            0,
+            0,
+            255
+          ],
+          "transp": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "red50": [
+            128,
+            0,
+            0,
+            128
+          ],
+          "unsupported": false
+        },
+        "BackbufferReadback.PREMULTIPLIED(1)": {
+          "black": [
+            0,
+            0,
+            0,
+            255
+          ],
+          "transp": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "red50": [
+            128,
+            0,
+            0,
+            128
+          ],
+          "unsupported": false
+        }
+      }
+    },
+    "d3d11_alpha": {
+      "exit_code": 0,
+      "status": "OK",
+      "checks": {
+        "DwmEnableBlurBehindWindow": {
+          "hr": "0x00000000",
+          "unsupported": false
+        },
+        "DwmExtendFrameIntoClientArea": {
+          "hr": "0x00000000",
+          "unsupported": false
+        },
+        "D3D11CreateDeviceAndSwapChain": {
+          "hr": "0x00000000",
+          "unsupported": false
+        },
+        "Present.transparent_clear": {
+          "hr": "0x00000000",
+          "unsupported": false
+        },
+        "DXGI.AlphaMode": {
+          "value": "IGNORE (3)",
+          "unsupported": false
+        },
+        "Backbuffer.transparent_clear": {
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "unsupported": false
+        }
+      }
+    },
+    "layered_regression": {
+      "exit_code": 0,
+      "status": "OK",
+      "checks": {
+        "TOTAL_FAILS": {
+          "value": 0,
+          "unsupported": false
+        }
+      }
+    }
+  }
+}

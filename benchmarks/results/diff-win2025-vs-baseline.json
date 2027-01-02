@@ -1,0 +1,246 @@
+{
+  "counts": {
+    "MATCH": 17,
+    "UNSUPPORTED": 0,
+    "DIVERGENCE": 14,
+    "FAILED": 1
+  },
+  "ref_env": {
+    "os": "windows-2025 (Microsoft Windows NT 10.0.26100.0)",
+    "renderer": "WARP (software)",
+    "headless": true,
+    "validation_scope": "software-rendered/headless API behavior only; NOT hardware GPU or interactive desktop validation"
+  },
+  "target_env": {
+    "os": "linux-baseline",
+    "renderer": "WineD3D",
+    "headless": false,
+    "validation_scope": "host GPU/desktop run"
+  },
+  "rows": [
+    [
+      "d3d11_alpha",
+      "Backbuffer.transparent_clear",
+      "MATCH",
+      "{\"rgba\": [0, 0, 0, 0]}",
+      "{\"rgba\": [0, 0, 0, 0]}"
+    ],
+    [
+      "d3d11_alpha",
+      "D3D11CreateDeviceAndSwapChain",
+      "MATCH",
+      "{\"hr\": \"0x00000000\"}",
+      "{\"hr\": \"0x00000000\"}"
+    ],
+    [
+      "d3d11_alpha",
+      "DXGI.AlphaMode",
+      "MATCH",
+      "{\"value\": \"IGNORE (3)\"}",
+      "{\"value\": \"IGNORE (3)\"}"
+    ],
+    [
+      "d3d11_alpha",
+      "DwmEnableBlurBehindWindow",
+      "DIVERGENCE",
+      "{\"hr\": \"0x00000000\"}",
+      "{\"hr\": \"0x80004001\"}"
+    ],
+    [
+      "d3d11_alpha",
+      "DwmExtendFrameIntoClientArea",
+      "MATCH",
+      "{\"hr\": \"0x00000000\"}",
+      "{\"hr\": \"0x00000000\"}"
+    ],
+    [
+      "d3d11_alpha",
+      "Present.transparent_clear",
+      "MATCH",
+      "{\"hr\": \"0x00000000\"}",
+      "{\"hr\": \"0x00000000\"}"
+    ],
+    [
+      "dwm_transparency",
+      "Combined.BlurBehind",
+      "DIVERGENCE",
+      "{\"hr\": \"0x00000000\"}",
+      "{\"hr\": \"0x80004001\"}"
+    ],
+    [
+      "dwm_transparency",
+      "Combined.ExtendFrame",
+      "MATCH",
+      "{\"hr\": \"0x00000000\"}",
+      "{\"hr\": \"0x00000000\"}"
+    ],
+    [
+      "dwm_transparency",
+      "DwmEnableBlurBehindWindow.disable",
+      "DIVERGENCE",
+      "{\"hr\": \"0x00000000\"}",
+      "{\"hr\": \"0x80004001\"}"
+    ],
+    [
+      "dwm_transparency",
+      "DwmEnableBlurBehindWindow.full",
+      "DIVERGENCE",
+      "{\"hr\": \"0x00000000\"}",
+      "{\"hr\": \"0x80004001\"}"
+    ],
+    [
+      "dwm_transparency",
+      "DwmEnableBlurBehindWindow.null_hwnd",
+      "DIVERGENCE",
+      "{\"hr\": \"0x80070057\"}",
+      "{\"hr\": \"0x80004001\"}"
+    ],
+    [
+      "dwm_transparency",
+      "DwmEnableBlurBehindWindow.partial_rgn",
+      "DIVERGENCE",
+      "{\"hr\": \"0x00000000\"}",
+      "{\"hr\": \"0x80004001\"}"
+    ],
+    [
+      "dwm_transparency",
+      "DwmExtendFrameIntoClientArea.neg1",
+      "MATCH",
+      "{\"hr\": \"0x00000000\"}",
+      "{\"hr\": \"0x00000000\"}"
+    ],
+    [
+      "dwm_transparency",
+      "DwmExtendFrameIntoClientArea.null_hwnd",
+      "DIVERGENCE",
+      "{\"hr\": \"0x80070057\"}",
+      "{\"hr\": \"0x00000000\"}"
+    ],
+    [
+      "dwm_transparency",
+      "DwmExtendFrameIntoClientArea.pos",
+      "MATCH",
+      "{\"hr\": \"0x00000000\"}",
+      "{\"hr\": \"0x00000000\"}"
+    ],
+    [
+      "dwm_transparency",
+      "DwmExtendFrameIntoClientArea.zero",
+      "MATCH",
+      "{\"hr\": \"0x00000000\"}",
+      "{\"hr\": \"0x00000000\"}"
+    ],
+    [
+      "dwm_transparency",
+      "DwmIsCompositionEnabled",
+      "MATCH",
+      "{\"enabled\": 1, \"hr\": \"0x00000000\"}",
+      "{\"enabled\": 1, \"hr\": \"0x00000000\"}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "BackbufferReadback.IGNORE(3)",
+      "MATCH",
+      "{\"black\": [0, 0, 0, 255], \"red50\": [128, 0, 0, 128], \"transp\": [0, 0, 0, 0]}",
+      "{\"black\": [0, 0, 0, 255], \"red50\": [128, 0, 0, 128], \"transp\": [0, 0, 0, 0]}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "BackbufferReadback.Legacy",
+      "MATCH",
+      "{\"black\": [0, 0, 0, 255], \"red50\": [128, 0, 0, 128], \"transp\": [0, 0, 0, 0]}",
+      "{\"black\": [0, 0, 0, 255], \"red50\": [128, 0, 0, 128], \"transp\": [0, 0, 0, 0]}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "BackbufferReadback.PREMULTIPLIED(1)",
+      "MATCH",
+      "{\"black\": [0, 0, 0, 255], \"red50\": [128, 0, 0, 128], \"transp\": [0, 0, 0, 0]}",
+      "{\"black\": [0, 0, 0, 255], \"red50\": [128, 0, 0, 128], \"transp\": [0, 0, 0, 0]}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "BackbufferReadback.STRAIGHT(2)",
+      "FAILED",
+      "{}",
+      "{\"black\": [0, 0, 0, 255], \"red50\": [128, 0, 0, 128], \"transp\": [0, 0, 0, 0]}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "BackbufferReadback.UNSPECIFIED(0)",
+      "MATCH",
+      "{\"black\": [0, 0, 0, 255], \"red50\": [128, 0, 0, 128], \"transp\": [0, 0, 0, 0]}",
+      "{\"black\": [0, 0, 0, 255], \"red50\": [128, 0, 0, 128], \"transp\": [0, 0, 0, 0]}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "CreateSwapChain.legacy",
+      "MATCH",
+      "{\"format\": 87, \"hr\": \"0x00000000\", \"returned_alpha_mode\": \"IGNORE(3)\"}",
+      "{\"format\": 87, \"hr\": \"0x00000000\", \"returned_alpha_mode\": \"IGNORE(3)\"}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "CreateSwapChainForComposition.IGNORE(3)",
+      "DIVERGENCE",
+      "{\"format\": 87, \"hr\": \"0x00000000\", \"returned_alpha_mode\": \"IGNORE(3)\"}",
+      "{\"format\": null, \"hr\": \"0x80004001\", \"returned_alpha_mode\": null}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "CreateSwapChainForComposition.PREMULTIPLIED(1)",
+      "DIVERGENCE",
+      "{\"format\": 87, \"hr\": \"0x00000000\", \"returned_alpha_mode\": \"PREMULTIPLIED(1)\"}",
+      "{\"format\": null, \"hr\": \"0x80004001\", \"returned_alpha_mode\": null}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "CreateSwapChainForComposition.STRAIGHT(2)",
+      "DIVERGENCE",
+      "{\"format\": null, \"hr\": \"0x887a0001\", \"returned_alpha_mode\": null}",
+      "{\"format\": null, \"hr\": \"0x80004001\", \"returned_alpha_mode\": null}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "CreateSwapChainForComposition.UNSPECIFIED(0)",
+      "DIVERGENCE",
+      "{\"format\": 87, \"hr\": \"0x00000000\", \"returned_alpha_mode\": \"UNSPECIFIED(0)\"}",
+      "{\"format\": null, \"hr\": \"0x80004001\", \"returned_alpha_mode\": null}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "CreateSwapChainForHwnd.IGNORE(3)",
+      "MATCH",
+      "{\"format\": 87, \"hr\": \"0x00000000\", \"returned_alpha_mode\": \"IGNORE(3)\"}",
+      "{\"format\": 87, \"hr\": \"0x00000000\", \"returned_alpha_mode\": \"IGNORE(3)\"}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "CreateSwapChainForHwnd.PREMULTIPLIED(1)",
+      "DIVERGENCE",
+      "{\"format\": null, \"hr\": \"0x887a0001\", \"returned_alpha_mode\": null}",
+      "{\"format\": 87, \"hr\": \"0x00000000\", \"returned_alpha_mode\": \"IGNORE(3)\"}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "CreateSwapChainForHwnd.STRAIGHT(2)",
+      "DIVERGENCE",
+      "{\"format\": null, \"hr\": \"0x887a0001\", \"returned_alpha_mode\": null}",
+      "{\"format\": 87, \"hr\": \"0x00000000\", \"returned_alpha_mode\": \"IGNORE(3)\"}"
+    ],
+    [
+      "dxgi_alpha_matrix",
+      "CreateSwapChainForHwnd.UNSPECIFIED(0)",
+      "DIVERGENCE",
+      "{\"format\": 87, \"hr\": \"0x00000000\", \"returned_alpha_mode\": \"UNSPECIFIED(0)\"}",
+      "{\"format\": 87, \"hr\": \"0x00000000\", \"returned_alpha_mode\": \"IGNORE(3)\"}"
+    ],
+    [
+      "layered_regression",
+      "TOTAL_FAILS",
+      "MATCH",
+      "{\"value\": 0}",
+      "{\"value\": 0}"
+    ]
+  ]
+}

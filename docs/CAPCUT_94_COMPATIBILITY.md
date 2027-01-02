@@ -182,5 +182,31 @@ Tested all combinations with temporary read-only `win32u_vkCreateSwapchainKHR` i
   - `red50=(128,0,0,A=128)` (premultiplied semi-transparent red)
 - All temporary diagnostic instrumentation has been reverted (`git -C .cache/upstream/wine checkout -- .`) and `build/install/rill-wine-11.23-dwm-diag` deleted. Both `rill-layered-alpha-shapes` and `rill-dwm-transparency` remain inactive (`status: "candidate"`).
 
+## Native `windows-2025` Differential Results & Vulkan WSI Proof
+- Downloaded artifact from GitHub Actions run `53281345459` into `benchmarks/results/windows-2025-reference.json` (headless `windows-2025`, Microsoft **WARP** software renderer — API contract reference only, NOT hardware GPU/desktop validation).
+- Updated `scripts/diff_windows_ref.py` so missing Wine implementations (`0x80004001` `E_NOTIMPL`) of natively supported Windows APIs count as **`DIVERGENCE`** (not `UNSUPPORTED`):
+  - `windows-2025` vs **unmodified Wine `11.23`**: `17` MATCH · `0` UNSUPPORTED · `14` DIVERGENCE · `1` FAILED (`BackbufferReadback.STRAIGHT(2)` absent on Windows because `CreateSwapChainForHwnd(STRAIGHT)` returns `0x887a0001`).
+  - `windows-2025` vs **experimental `rill-wine-11.23-dwm`**: `22` MATCH · `0` UNSUPPORTED · `9` DIVERGENCE · `1` FAILED.
+  - Caught a real HRESULT mismatch in `rill-dwm-transparency`: native Windows 2025 returns **`0x80070057` (`E_INVALIDARG`)** for `NULL` HWND in both `DwmEnableBlurBehindWindow` and `DwmExtendFrameIntoClientArea`, whereas `rill-dwm-transparency` returned `0x80070006` (`E_HANDLE`).
+
+### `X11DRV_CreateClientSurface` `argb_visual` Experiment & Native Vulkan WSI Proof
+Tested selecting `argb_visual` (`depth=32`) for `format == 0` client surfaces when DWM transparency is active (`rill-wine-11.23-dwm-argb-exp`, isolated and reverted afterwards):
+```text
+RILL_CLIENT_SURF hwnd=0xc0078 parent=0x10020 format=0 dwm_alpha=1 vis=0x71 depth=32
+RILL_VK_SWAPCHAIN hwnd=0xc0078 fmt=44 cs=0 extent=256x128 supportedAlpha=0x1 selectedAlpha=0x1 old=(nil) res=0
+```
+**Even with BOTH `whole_window` and `client_window` at `depth=32`, `supportedCompositeAlpha` remained `0x1` (`OPAQUE` only).**
+
+Confirmed with standalone native C probes (**zero Wine, zero DXVK**) on the same host **NVIDIA GeForce RTX 3050 Laptop GPU (`620.85.2`)**:
+
+| Native Vulkan WSI Surface | Surface / Visual | `supportedCompositeAlpha` | `PRE_MULTIPLIED` Supported? |
+|---|---|---|---|
+| `VK_KHR_xlib_surface` (XWayland `:0`) | `depth=32`, `visual=0x71` | **`0x1`** (`OPAQUE` only) | **No** |
+| `VK_KHR_wayland_surface` (Native Wayland) | `wl_surface` | **`0x3`** (`OPAQUE \| PRE_MULTIPLIED`) | **Yes** |
+
+- **Architectural conclusion**: do **not** override `supportedCompositeAlpha` on X11. NVIDIA's `VK_KHR_xlib_surface` WSI itself refuses to advertise `VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR` on `depth=32` X11 windows, whereas `VK_KHR_wayland_surface` natively supports `0x3` (`OPAQUE | PRE_MULTIPLIED`).
+- Native Xorg (`:1`) standalone probe timed out inside `vkEnumeratePhysicalDevices` while `vt2` was inactive; re-run interactively on `vt2` if Xorg WSI capabilities need direct confirmation.
+- All experimental patches (`rill-layered-alpha-shapes`, `rill-dwm-transparency`) remain inactive (`status: "candidate"`).
+
 ## Untested Workflows (Blocked by Preview / Backdrop)
 Video export (H.264/H.265), playback frame-count/AV-sync validation, keyframes/masks/transitions/effects visual verification, and repeated export stability were **not** completed yet because the `Player` preview and `Menu ∨` backdrop block normal editing.

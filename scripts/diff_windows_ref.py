@@ -206,10 +206,16 @@ def cmd_capture(args: argparse.Namespace) -> int:
 def classify_check(ref_val: dict[str, Any] | None, tgt_val: dict[str, Any] | None) -> str:
     if ref_val is None or tgt_val is None:
         return "FAILED"
-    if ref_val.get("unsupported") or tgt_val.get("unsupported"):
-        if ref_val.get("hr") == tgt_val.get("hr") and ref_val.get("hr") is not None:
+    ref_unsup = bool(ref_val.get("unsupported"))
+    tgt_unsup = bool(tgt_val.get("unsupported"))
+    if ref_unsup:
+        if tgt_unsup and ref_val.get("hr") == tgt_val.get("hr") and ref_val.get("hr") is not None:
             return "MATCH"
         return "UNSUPPORTED"
+    # If the reference natively supports this API, a missing target implementation (E_NOTIMPL)
+    # is a compatibility DIVERGENCE, NOT merely "UNSUPPORTED".
+    if tgt_unsup:
+        return "DIVERGENCE"
     # Compare all keys except 'unsupported'
     r_cmp = {k: v for k, v in ref_val.items() if k != "unsupported"}
     t_cmp = {k: v for k, v in tgt_val.items() if k != "unsupported"}
