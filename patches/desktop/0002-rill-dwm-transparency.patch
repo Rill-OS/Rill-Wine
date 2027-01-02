@@ -106,7 +106,7 @@ index 49e05cd..58d7d98 100644
          /* DWM frame bounds are always in physical coords */
          context = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE);
 diff --git a/dlls/winewayland.drv/window_surface.c b/dlls/winewayland.drv/window_surface.c
-index 36a825a..b9ec2b7 100644
+index 36a825a..3c48c47 100644
 --- a/dlls/winewayland.drv/window_surface.c
 +++ b/dlls/winewayland.drv/window_surface.c
 @@ -388,7 +388,15 @@ static BOOL wayland_window_surface_flush(struct window_surface *window_surface,
@@ -126,6 +126,26 @@ index 36a825a..b9ec2b7 100644
      if (wws->wayland_buffer_queue->format != buffer_format)
      {
          int width = wws->wayland_buffer_queue->width;
+@@ -498,11 +506,17 @@ static struct window_surface *wayland_window_surface_create(HWND hwnd, const REC
+ 
+     if ((window_surface = window_surface_create(&wayland_window_surface_funcs, hwnd, rect, info, 0)))
+     {
++        static const WCHAR dwm_blur_prop[] =
++            {'_','_','w','i','n','e','_','d','w','m','_','b','l','u','r','_','b','e','h','i','n','d',0};
++        static const WCHAR dwm_frame_prop[] =
++            {'_','_','w','i','n','e','_','d','w','m','_','f','r','a','m','e','_','a','l','p','h','a',0};
++        BOOL dwm_alpha = NtUserGetProp(hwnd, dwm_blur_prop) != NULL ||
++                         NtUserGetProp(hwnd, dwm_frame_prop) != NULL;
+         struct wayland_window_surface *wws = wayland_window_surface_cast(window_surface);
+         wws->wayland_buffer_queue =
+             wayland_buffer_queue_create(width, height,
+-                                        layered ? WL_SHM_FORMAT_ARGB8888 :
+-                                                  WL_SHM_FORMAT_XRGB8888);
++                                        (layered || dwm_alpha) ? WL_SHM_FORMAT_ARGB8888 :
++                                                                 WL_SHM_FORMAT_XRGB8888);
+         wws->layered = layered;
+     }
+ 
 diff --git a/dlls/winex11.drv/bitblt.c b/dlls/winex11.drv/bitblt.c
 index 1f91040..c2e2081 100644
 --- a/dlls/winex11.drv/bitblt.c

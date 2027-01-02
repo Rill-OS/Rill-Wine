@@ -335,7 +335,7 @@
       "status": "candidate",
       "summary": "Experimental (inactive by default): track DwmEnableBlurBehindWindow and DwmExtendFrameIntoClientArea window state via window properties, validate HWND/pointer arguments (E_INVALIDARG), promote non-layered windows to ARGB visuals in winex11.drv (preserving alpha in GDI surfaces via dwm_alpha flag) and ARGB8888 SHM buffers in winewayland.drv, and restore default visual when disabled.",
       "upstream_commit": null,
-      "sha256": "b04f7daac078d5ee0d03c08f835f96ba343d03f73ec4a3f2f51171bab64824ca"
+      "sha256": "3e9cb112dad3dc6a38932f89bf653640121092b7a580cf2048dc4b572bbf5c7f"
     },
     {
       "id": "rill-dwm-vk-premultiplied",
