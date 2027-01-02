@@ -41,5 +41,28 @@
 - `ERR: [AE_ALGORITHM_TAG] BAAssert_Return failed: tensorMapBufferPtr != nullptr` / model load `-1000` (AI classification model unavailable).
 - `Failed to create C:\users\...\AppData\Local\dxvk\*.dxvk.bin, disabling cache` (minor DXVK cache dir creation warning).
 
+## Hardware-Accelerated Native Xorg Matrix (`Xorg :1` + `openbox` + `picom --backend glx`)
+- **GLX**: `direct rendering: Yes`, `Mesa Intel(R) Graphics (ADL GT2)`, `OpenGL 4.6`
+- **Vulkan**: `NVIDIA GeForce RTX 3050 Laptop GPU` (`NVIDIA`, `1.4.357`)
+- **DXVK `3.2.1`**: Reported `modesetting (NVIDIA 620.85.2)` (spoofed `vendor 0x1002`, `device 0x73df`), **0** `SwapChain11` / `0x80004001` errors.
+
+| Test Configuration | `Player` Preview | `Menu ∨` Backdrop |
+|---|---|---|
+| Native Xorg + DXVK `3.2.1` (default config) | **Fail (black)** | **Fail (fullscreen black)** |
+| + Software decode (`hardwareDecodeEnable=false`, `enable_cpu_decode=1`) | **Fail (black)** | **Fail (fullscreen black)** |
+| + `d3d11_prefered_renderer=0`, `hardwareRenderEnable=false`, `disable_d3d11_single_texture=1`, `disable_texture_array_shared=1` | **Fail (black)** | **Fail (fullscreen black)** |
+| + NVIDIA PRIME (`__NV_PRIME_RENDER_OFFLOAD=1`, `__GLX_VENDOR_LIBRARY_NAME=nvidia`) | **Fail (black)** | **Fail (fullscreen black)** |
+
+## Eliminated Hypotheses
+1. **Hyprland / Wayland / Xephyr**: Both issues reproduce identically on hardware-accelerated native Xorg.
+2. **`SwapChain11.cpp:312 (0x80004001 E_NOTIMPL)`**: Eliminated by DXVK `3.2.1` (`0` occurrences).
+3. **Hardware video decoding**: Disabling in `globalSetting` + `vesdk.ini` did not restore preview.
+4. **Hardware rendering / D3D11 preferred renderer**: Disabling in config did not restore preview (`AGFX` still initialized `RendererType OpenGLES30`).
+5. **Benign DXVK `QueryInterface` probes**: `f8fb5c27-c6b3-4f75-a4c8-439af2ef564c` (`ID3D11Texture1D`), `0ec870a6-5d7e-4c22-8cfc-5baae07616ed` (`ID3D12CommandQueue`), `f0db4c7f-fe5a-42a2-bd62-f2a6cf6fc83e` (`IDXCoreAdapter`).
+
+## Remaining Open Wine / Graphics Root Causes
+1. **`Menu ∨` fullscreen black backdrop**: Live `xwininfo` on `:1` confirms `0x1a00b36` (`1920×1079`) and `0x1e00018` (`1920×1080` DXVK swapchain) are created with **`Depth: 24` (`Visual: 0x21`, TrueColor, no alpha channel)** — making transparent compositing impossible on X11.
+2. **`Player` video preview (`0x1c00013` `844×445` `Override Redirect: yes` + child `0x1a00c1c`)**: Also `Depth: 24`, running `AGFX` `OpenGLES30` over ANGLE/D3D11; `MESA-EGL` still logs `pci id for fd 31: 10de:25a2, driver (null)` and `D3D11VideoDevice::GetVideoDecoderProfileCount: Stub`.
+
 ## Untested Workflows (Blocked by Preview / Backdrop)
 Video export (H.264/H.265), playback frame-count/AV-sync validation, keyframes/masks/transitions/effects visual verification, and repeated export stability were **not** completed yet because the `Player` preview and `Menu ∨` backdrop block normal editing.
