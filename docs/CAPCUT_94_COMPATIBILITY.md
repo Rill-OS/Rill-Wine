@@ -237,7 +237,10 @@ Confirmed with standalone native C probes (**zero Wine, zero DXVK**) on the same
     ```
   - **Visual result**: **the black rectangle covering CapCut's `Player` video preview is COMPLETELY GONE** — the full-color decoded video frame renders cleanly inside the editor!
   - **Separate remaining issue observed**: CapCut's window was tiled to `1908x1028` (`at=[2566, 406]`) while its internal swapchain stayed `1920x1079` (`winewayland.drv` geometry/scaling/resize mismatch against tiled Wayland windows), clipping the top-left edge and revealing a white background surface behind/beside it.
-  - Both `0002-rill-dwm-transparency.patch` and `0002-rill-dwm-vk-premultiplied.patch` remain experimental (`status: "candidate"`) pending `Menu ∨`, playback, scrubbing, export, and resize verification.
+  - **Live verification of `19ea147` (`wayland_configure_window` maximized/fullscreen `(0,0)` fix) + `Menu ∨`**:
+    - `Menu ∨` (`File`, `Edit`, `Layout`, `More`, `Help > Feedback / Shortcut / About`, `Settings`, `Back to home page`, `Quit`) now renders cleanly with a **soft translucent per-pixel-alpha drop shadow** — **no black backdrop**.
+    - However, behind the menu and its drop shadow, the fullscreen backing surface is **solid white** instead of showing the editor underneath (`hyprctl clients -j` shows only one `capcut.exe` window `0x558fe1d7b150`). Because the `Menu ∨` popup's own drop shadow blends cleanly onto that white surface, the white comes from an opaque white backing `wl_surface` / `window_surface` behind the transparent DXVK overlay.
+  - All experimental patches (`rill-layered-alpha-shapes`, `rill-dwm-transparency`, `rill-dwm-vk-premultiplied`, `rill-wayland-present-rect-offset`) remain inactive (`status: "candidate"`).
 
 ## Untested Workflows (Blocked by Preview / Backdrop)
 Video export (H.264/H.265), playback frame-count/AV-sync validation, keyframes/masks/transitions/effects visual verification, and repeated export stability were **not** completed yet because the `Player` preview and `Menu ∨` backdrop block normal editing.
