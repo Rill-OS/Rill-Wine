@@ -1,0 +1,29 @@
+diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
+index 557b8b9..5a874b7 100644
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -341,7 +341,23 @@ static RECT get_client_surface_rects( HWND toplevel, HWND hwnd, RECT *monitor_re
+     get_window_rects( toplevel, COORDS_PARENT, &rects, dpi );
+     monitor_rects = map_window_rects_virt_to_raw( rects, dpi );
+ 
+-    if (get_present_rect( hwnd, &rect, dpi )) OffsetRect( &rect, -rects.client.left, -rects.client.top );
++    if (get_present_rect( hwnd, &rect, dpi ))
++    {
++        RECT mapped = rect;
++        OffsetRect( &mapped, -rects.client.left, -rects.client.top );
++        /* On Wayland, DXVK/d3dkmt present_rect can use monitor-origin (0,0) coordinates while
++         * toplevel rects.client still carries a pre-maximize position offset. If offsetting by
++         * rects.client pushes the surface origin negative, fall back to true client coords. */
++        if (mapped.left < 0 || mapped.top < 0)
++        {
++            if (get_client_rect( hwnd, &rect, dpi ))
++                map_window_points( hwnd, toplevel, (POINT *)&rect, 2, dpi );
++            else
++                rect = mapped;
++        }
++        else
++            rect = mapped;
++    }
+     else if (get_client_rect( hwnd, &rect, dpi )) map_window_points( hwnd, toplevel, (POINT *)&rect, 2, dpi );
+ 
+     *monitor_rect = map_dpi_rect( rect, dpi * scale.den, scale.num );

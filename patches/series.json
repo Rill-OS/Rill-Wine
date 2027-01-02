@@ -351,6 +351,21 @@
       "summary": "Experimental (inactive by default, opt-in via RILL_DWM_VK_PREMULTIPLIED=1): on DWM-transparent HWNDs only, selects VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR in win32u_vkCreateSwapchainKHR only when natively advertised in supportedCompositeAlpha (e.g. native Wayland). Never fakes capabilities or alters opaque swapchains.",
       "upstream_commit": null,
       "sha256": "f473b795395a4724590d37614062aebe232eec252cfb595fb7c4882b172f6ea7"
+    },
+    {
+      "id": "rill-wayland-present-rect-offset",
+      "category": "wayland",
+      "path": "patches/wayland/0003-rill-wayland-present-rect-offset.patch",
+      "source": "rill-original",
+      "source_ref": "wine-11.23",
+      "source_commit": "f915d95aac99285ad3fc281045c9ef8e535c39f3",
+      "source_path": "dlls/win32u/window.c",
+      "license": "LGPL-2.1-or-later",
+      "steam_runtime_required": false,
+      "status": "candidate",
+      "summary": "Experimental (inactive by default): in get_client_surface_rects(), fall back to true client coordinates when offsetting win->present_rect by stale pre-maximize toplevel rects.client produces negative subsurface origins on Wayland (fixes (-320,-180) shift).",
+      "upstream_commit": null,
+      "sha256": "dc10cd4b0e2a023484c821cbadbaeea1fa5fb67b23af00087322a85f41a4a830"
     }
   ]
 }
