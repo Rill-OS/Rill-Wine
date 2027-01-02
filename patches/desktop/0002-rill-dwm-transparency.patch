@@ -1,0 +1,183 @@
+diff --git a/dlls/dwmapi/dwmapi_main.c b/dlls/dwmapi/dwmapi_main.c
+index 49e05cd..6fd69d1 100644
+--- a/dlls/dwmapi/dwmapi_main.c
++++ b/dlls/dwmapi/dwmapi_main.c
+@@ -66,10 +66,50 @@ HRESULT WINAPI DwmEnableComposition(UINT uCompositionAction)
+ /**********************************************************************
+  *           DwmExtendFrameIntoClientArea    (DWMAPI.@)
+  */
+-HRESULT WINAPI DwmExtendFrameIntoClientArea(HWND hwnd, const MARGINS* margins)
++static const WCHAR dwm_blur_behind_prop[] = L"__wine_dwm_blur_behind";
++static const WCHAR dwm_frame_alpha_prop[] = L"__wine_dwm_frame_alpha";
++
++static BOOL dwm_window_wants_alpha(HWND hwnd)
++{
++    return GetPropW(hwnd, dwm_blur_behind_prop) != NULL ||
++           GetPropW(hwnd, dwm_frame_alpha_prop) != NULL;
++}
++
++static void dwm_notify_alpha_change(HWND hwnd, BOOL had_alpha)
+ {
+-    FIXME("(%p, %p) stub\n", hwnd, margins);
++    BOOL wants_alpha = dwm_window_wants_alpha(hwnd);
++    if (had_alpha != wants_alpha)
++    {
++        SetWindowPos(hwnd, NULL, 0, 0, 0, 0,
++                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
++        RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
++    }
++}
++
++HRESULT WINAPI DwmExtendFrameIntoClientArea(HWND hwnd, const MARGINS *margins)
++{
++    BOOL had_alpha, enable;
++
++    TRACE("(%p, %p)\n", hwnd, margins);
++
++    if (!hwnd || !IsWindow(hwnd))
++        return E_HANDLE;
++    if (!margins)
++        return E_INVALIDARG;
+ 
++    had_alpha = dwm_window_wants_alpha(hwnd);
++    /* Any negative margin requests full sheet-of-glass; positive margins extend glass frame. */
++    enable = (margins->cxLeftWidth < 0 || margins->cxRightWidth < 0 ||
++              margins->cyTopHeight < 0 || margins->cyBottomHeight < 0 ||
++              margins->cxLeftWidth > 0 || margins->cxRightWidth > 0 ||
++              margins->cyTopHeight > 0 || margins->cyBottomHeight > 0);
++
++    if (enable)
++        SetPropW(hwnd, dwm_frame_alpha_prop, (HANDLE)(ULONG_PTR)1);
++    else
++        RemovePropW(hwnd, dwm_frame_alpha_prop);
++
++    dwm_notify_alpha_change(hwnd, had_alpha);
+     return S_OK;
+ }
+ 
+@@ -162,9 +202,26 @@ HRESULT WINAPI DwmGetGraphicsStreamTransformHint(UINT uIndex, MilMatrix3x2D *pTr
+  */
+ HRESULT WINAPI DwmEnableBlurBehindWindow(HWND hWnd, const DWM_BLURBEHIND *pBlurBuf)
+ {
+-    FIXME("%p %p\n", hWnd, pBlurBuf);
++    BOOL had_alpha;
+ 
+-    return E_NOTIMPL;
++    TRACE("(%p, %p)\n", hWnd, pBlurBuf);
++
++    if (!hWnd || !IsWindow(hWnd))
++        return E_HANDLE;
++    if (!pBlurBuf)
++        return E_INVALIDARG;
++
++    if (pBlurBuf->dwFlags & DWM_BB_ENABLE)
++    {
++        had_alpha = dwm_window_wants_alpha(hWnd);
++        if (pBlurBuf->fEnable)
++            SetPropW(hWnd, dwm_blur_behind_prop, (HANDLE)(ULONG_PTR)1);
++        else
++            RemovePropW(hWnd, dwm_blur_behind_prop);
++        dwm_notify_alpha_change(hWnd, had_alpha);
++    }
++
++    return S_OK;
+ }
+ 
+ /**********************************************************************
+diff --git a/dlls/winewayland.drv/window_surface.c b/dlls/winewayland.drv/window_surface.c
+index 36a825a..b9ec2b7 100644
+--- a/dlls/winewayland.drv/window_surface.c
++++ b/dlls/winewayland.drv/window_surface.c
+@@ -388,7 +388,15 @@ static BOOL wayland_window_surface_flush(struct window_surface *window_surface,
+         goto done;
+     }
+ 
+-    buffer_format = (shape_bits || wws->layered) ? WL_SHM_FORMAT_ARGB8888 : WL_SHM_FORMAT_XRGB8888;
++    {
++        static const WCHAR dwm_blur_prop[] =
++            {'_','_','w','i','n','e','_','d','w','m','_','b','l','u','r','_','b','e','h','i','n','d',0};
++        static const WCHAR dwm_frame_prop[] =
++            {'_','_','w','i','n','e','_','d','w','m','_','f','r','a','m','e','_','a','l','p','h','a',0};
++        BOOL dwm_alpha = NtUserGetProp(window_surface->hwnd, dwm_blur_prop) != NULL ||
++                         NtUserGetProp(window_surface->hwnd, dwm_frame_prop) != NULL;
++        buffer_format = (shape_bits || wws->layered || dwm_alpha) ? WL_SHM_FORMAT_ARGB8888 : WL_SHM_FORMAT_XRGB8888;
++    }
+     if (wws->wayland_buffer_queue->format != buffer_format)
+     {
+         int width = wws->wayland_buffer_queue->width;
+diff --git a/dlls/winex11.drv/bitblt.c b/dlls/winex11.drv/bitblt.c
+index 1f91040..c2e2081 100644
+--- a/dlls/winex11.drv/bitblt.c
++++ b/dlls/winex11.drv/bitblt.c
+@@ -1994,7 +1994,7 @@ BOOL X11DRV_CreateWindowSurface( HWND hwnd, BOOL layered, const RECT *surface_re
+     }
+ 
+     *surface = create_surface( data->hwnd, data->whole_window, &data->vis, surface_rect,
+-                               layered ? data->use_alpha : FALSE );
++                               (layered || data->dwm_alpha) ? data->use_alpha : FALSE );
+ 
+ done:
+     release_win_data( data );
+diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
+index 1411401..cc20315 100644
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -104,6 +104,16 @@ static const WCHAR clip_window_prop[] =
+     {'_','_','w','i','n','e','_','x','1','1','_','c','l','i','p','_','w','i','n','d','o','w',0};
+ static const WCHAR focus_time_prop[] =
+     {'_','_','w','i','n','e','_','x','1','1','_','f','o','c','u','s','_','t','i','m','e',0};
++static const WCHAR dwm_blur_behind_prop[] =
++    {'_','_','w','i','n','e','_','d','w','m','_','b','l','u','r','_','b','e','h','i','n','d',0};
++static const WCHAR dwm_frame_alpha_prop[] =
++    {'_','_','w','i','n','e','_','d','w','m','_','f','r','a','m','e','_','a','l','p','h','a',0};
++
++static BOOL window_wants_dwm_alpha( HWND hwnd )
++{
++    return NtUserGetProp( hwnd, dwm_blur_behind_prop ) != NULL ||
++           NtUserGetProp( hwnd, dwm_frame_alpha_prop ) != NULL;
++}
+ 
+ static const char *debugstr_mwm_hints( const MwmHints *hints )
+ {
+@@ -3339,6 +3349,29 @@ void X11DRV_WindowPosChanged( HWND hwnd, HWND insert_after, HWND owner_hint, UIN
+         return;
+     }
+ 
++    if (!data->embedded && !data->layered && !(ex_style & WS_EX_LAYERED))
++    {
++        BOOL dwm_alpha = window_wants_dwm_alpha( hwnd );
++        if (dwm_alpha && !data->dwm_alpha)
++        {
++            data->dwm_alpha = 1;
++            if (argb_visual.visualid && !data->use_alpha)
++            {
++                TRACE( "win %p/%lx promoting to ARGB visual for DWM transparency\n", hwnd, data->whole_window );
++                set_window_visual( data, &argb_visual, TRUE );
++            }
++        }
++        else if (!dwm_alpha && data->dwm_alpha)
++        {
++            data->dwm_alpha = 0;
++            if (data->use_alpha)
++            {
++                TRACE( "win %p/%lx restoring default visual after DWM transparency disabled\n", hwnd, data->whole_window );
++                set_window_visual( data, &default_visual, FALSE );
++            }
++        }
++    }
++
+     /* don't change position if we are about to minimize or maximize a managed window */
+     if (!(data->managed && (swp_flags & SWP_STATECHANGED) && (new_style & (WS_MINIMIZE|WS_MAXIMIZE))))
+     {
+diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
+index b1d058f..4ad03e5 100644
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -687,6 +687,7 @@ struct x11drv_win_data
+     UINT        embedded : 1;   /* is window an XEMBED client? */
+     UINT        shaped : 1;     /* is window using a custom region shape? */
+     UINT        layered : 1;    /* is window layered and with valid attributes? */
++    UINT        dwm_alpha : 1;  /* is window using alpha for DWM transparency? */
+     UINT        use_alpha : 1;  /* does window use an alpha channel? */
+     UINT        skip_taskbar : 1; /* does window should be deleted from taskbar */
+     UINT        add_taskbar : 1; /* does window should be added to taskbar regardless of style */

@@ -321,6 +321,21 @@
       "summary": "Experimental (inactive by default): derive cached, bounded XShape (ShapeBounding/ShapeInput) and Wayland input/opaque regions from per-pixel alpha for WS_EX_LAYERED surfaces without altering app-reported window geometry. Pending second-compositor XWayland verification.",
       "upstream_commit": null,
       "sha256": "f50b9e8c28f2b533655ac789421a177a89a821a07320314ccc813d59dd1d45bd"
+    },
+    {
+      "id": "rill-dwm-transparency",
+      "category": "desktop",
+      "path": "patches/desktop/0002-rill-dwm-transparency.patch",
+      "source": "rill-original",
+      "source_ref": "wine-11.23 (inspired by WineHQ Draft MR !11766)",
+      "source_commit": "f915d95aac99285ad3fc281045c9ef8e535c39f3",
+      "source_path": "dlls/dwmapi/dwmapi_main.c,dlls/winex11.drv/x11drv.h,dlls/winex11.drv/window.c,dlls/winex11.drv/bitblt.c,dlls/winewayland.drv/window_surface.c",
+      "license": "LGPL-2.1-or-later",
+      "steam_runtime_required": false,
+      "status": "candidate",
+      "summary": "Experimental (inactive by default): track DwmEnableBlurBehindWindow and DwmExtendFrameIntoClientArea window state via window properties, validate HWND/pointer arguments (E_HANDLE/E_INVALIDARG), promote non-layered windows to ARGB visuals in winex11.drv (preserving alpha in GDI surfaces via dwm_alpha flag) and ARGB8888 SHM buffers in winewayland.drv, and restore default visual when disabled.",
+      "upstream_commit": null,
+      "sha256": "779c7deeae98090e1ce8ca7edc5bce0ff7db1eef93e34c9d65bfca19bd65f597"
     }
   ]
 }

@@ -101,5 +101,26 @@ Captured in `/tmp/capcut-api-trace.log` on hardware-accelerated native Xorg (`DI
 - Wine `11.23` has **zero** `WS_EX_NOREDIRECTIONBITMAP` handling across `win32u`, `winex11.drv`, and `winewayland.drv`.
 - `DwmEnableBlurBehindWindow` returns `E_NOTIMPL` in `dlls/dwmapi/dwmapi_main.c:163`, and `DwmExtendFrameIntoClientArea` is a stub — so Wine never promotes those windows to an ARGB (`depth=32`) visual.
 
+## Experimental DWM Transparency Patch (`rill-dwm-transparency`)
+- **Patch**: `patches/desktop/0002-rill-dwm-transparency.patch` (SHA-256 `779c7deeae98090e1ce8ca7edc5bce0ff7db1eef93e34c9d65bfca19bd65f597`, `status: "candidate"` in `patches/series.json`, `LGPL-2.1-or-later`, inspired by WineHQ Draft MR `!11766`).
+- **Separate from `rill-layered-alpha-shapes`**: applied on clean upstream `wine-11.23` (`f915d95aac99285ad3fc281045c9ef8e535c39f3`); `rill-layered-alpha-shapes` remains inactive.
+- **Scope**:
+  - `dlls/dwmapi/dwmapi_main.c`: validates `HWND`/`IsWindow` (`E_HANDLE`) and pointer arguments (`E_INVALIDARG`); tracks `DwmEnableBlurBehindWindow` (`__wine_dwm_blur_behind`) and `DwmExtendFrameIntoClientArea` (`__wine_dwm_frame_alpha`) via window properties; triggers `SWP_FRAMECHANGED` + `RedrawWindow` only when effective alpha state changes.
+  - `dlls/winex11.drv/{x11drv.h,window.c,bitblt.c}`: adds `UINT dwm_alpha : 1` to `struct x11drv_win_data` so DWM alpha never clobbers `WS_EX_LAYERED`/systray `use_alpha`; promotes non-embedded, non-layered windows to `&argb_visual` when enabled and restores `&default_visual` when disabled; passes `data->use_alpha` in `X11DRV_CreateWindowSurface` when `layered || data->dwm_alpha` so GDI surfaces preserve alpha.
+  - `dlls/winewayland.drv/window_surface.c`: selects `WL_SHM_FORMAT_ARGB8888` when either DWM property is present alongside `wws->layered`.
+- **Verification**:
+  - Isolated build staged at `build/install/rill-wine-11.23-dwm/` (`rill-wine-11.23-stripped` untouched).
+  - Upstream Wine `dwmapi` tests: **26/26 passed, 0 failures, 0 todo, 0 skipped** on both baseline and `rill-wine-11.23-dwm`.
+  - Minimal reproducer (`benchmarks/win32_dwm_transparency_test.c`):
+    - Baseline: `DwmEnableBlurBehindWindow(full|partial|disable|NULL)` → `0x80004001` (`E_NOTIMPL`); `DwmExtendFrameIntoClientArea(NULL)` → `0x00000000` (incorrectly returned `S_OK`).
+    - Patched: `DwmEnableBlurBehindWindow(full|partial|disable)` → `0x00000000` (`S_OK`); `DwmEnableBlurBehindWindow(NULL)` → `0x80070006` (`E_HANDLE`); `DwmExtendFrameIntoClientArea(NULL)` → `0x80070006` (`E_HANDLE`).
+  - X11 visual depth verification (`xwininfo`):
+    - `RILL_DWM_BLUR` (`DwmEnableBlurBehindWindow` enabled): `Depth=32`
+    - `RILL_DWM_EXTEND` (`DwmExtendFrameIntoClientArea({-1,-1,-1,-1})`): `Depth=32`
+    - `RILL_DWM_DISABLED` (enabled then disabled): `Depth=24`
+    - `RILL_DWM_OPAQUE` (never opted in): `Depth=24`
+- **Next step / pending live test**:
+  - Test `rill-wine-11.23-dwm` with CapCut `9.4.0.4015` on native Xorg (`DISPLAY=:1` via `/tmp/cc-dwm`) to verify whether `0x1c00013` and `0x1a00b3a`/`0x1e00018` become `depth=32` and whether the black overlay clears — or whether DXVK's swapchain `alpha` / `VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR` is also required.
+
 ## Untested Workflows (Blocked by Preview / Backdrop)
 Video export (H.264/H.265), playback frame-count/AV-sync validation, keyframes/masks/transitions/effects visual verification, and repeated export stability were **not** completed yet because the `Player` preview and `Menu ∨` backdrop block normal editing.
