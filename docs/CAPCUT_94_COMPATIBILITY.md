@@ -64,5 +64,20 @@
 1. **`Menu ∨` fullscreen black backdrop**: Live `xwininfo` on `:1` confirms `0x1a00b36` (`1920×1079`) and `0x1e00018` (`1920×1080` DXVK swapchain) are created with **`Depth: 24` (`Visual: 0x21`, TrueColor, no alpha channel)** — making transparent compositing impossible on X11.
 2. **`Player` video preview (`0x1c00013` `844×445` `Override Redirect: yes` + child `0x1a00c1c`)**: Also `Depth: 24`, running `AGFX` `OpenGLES30` over ANGLE/D3D11; `MESA-EGL` still logs `pci id for fd 31: 10de:25a2, driver (null)` and `D3D11VideoDevice::GetVideoDecoderProfileCount: Stub`.
 
+## Breakthrough: Both Black Areas Are the *Same* `depth=24` Overlay Defect
+Direct X11 drawable inspection (`XGetImage`) on the live hardware-accelerated native Xorg session (`DISPLAY=:1`, original CapCut configs restored) proved that **CapCut 9.4's video decoder and video renderer are working**:
+
+| Window | Size | Depth / Visual | Non-Black Pixels | Screenshot |
+|---|---|---|---:|---|
+| `0x1c00013` (top `Player` overlay, `Override Redirect: yes`) | `844×445` | `Depth: 24` (`0x21`, no alpha) | `2541 / 375580` (`0.7%`) | [`capcut-player-overlay-0x1c00013.png`](screenshots/capcut-player-overlay-0x1c00013.png) — white transform box only, rest solid black |
+| `0x1a00bb7` (video surface underneath at exact same `+557+79`) | `844×445` | `Depth: 24` (`0x21`) | `375580 / 375580` (`100.0%`) | [`capcut-player-underneath-0x1a00bb7.png`](screenshots/capcut-player-underneath-0x1a00bb7.png) — **full-color decoded video frame** |
+| `0x1e00018` / `0x1a00b3a` (`Menu ∨` backdrop) | `1920×1080` / `1920×1079` | `Depth: 24` (`0x21`, no alpha) | `98.9%` | Fullscreen solid black backdrop hiding the editor UI |
+
+### Shared Root Cause
+- Both the `Player` transform-handle overlay (`0x1c00013`, `844×445`) and the `Menu ∨` fullscreen backdrop (`0x1e00018` / `0x1a00b3a`, `1920×1080`) are created with **`Depth: 24` (`Visual: 0x21`, TrueColor, NO alpha channel)** instead of a 32-bit ARGB visual.
+- Because the X11 backing drawable has no alpha channel, transparent pixels inside both overlay windows render as solid opaque black — burying the working video frame in `0x1a00bb7` and the editor UI behind `Menu ∨`.
+- This directly matches **DXVK Issue #5053** (*"DXVK + DComp causes graphics rendering to fail"*: `CreateSwapChainForComposition` / `AlphaMode`) and **Wine Bug #58646** (*"Video preview in CapCut covered by black rectangle"*).
+- Wine `11.23` exports `DCompositionCreateDevice{,2,3}` (`dlls/dcomp/device.c`) and `dxgi_factory_CreateSwapChainForComposition` (`dlls/dxgi/factory.c`), while DXVK's Vulkan/DXGI X11 swapchain presentation targets `depth=24` windows (`VK_FORMAT_B8G8R8A8_UNORM` without ARGB X11 window visual / `DXGI_ALPHA_MODE_PREMULTIPLIED` support).
+
 ## Untested Workflows (Blocked by Preview / Backdrop)
 Video export (H.264/H.265), playback frame-count/AV-sync validation, keyframes/masks/transitions/effects visual verification, and repeated export stability were **not** completed yet because the `Player` preview and `Menu ∨` backdrop block normal editing.
