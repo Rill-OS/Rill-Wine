@@ -366,6 +366,21 @@
       "summary": "Experimental (inactive by default): in wayland_configure_window(), move maximized/fullscreen windows to monitor origin (0,0) instead of preserving stale pre-maximize SWP_NOMOVE offsets that desync client/visible rects, child subsurfaces, and pointer hit-testing.",
       "upstream_commit": null,
       "sha256": "ce6512b4170000931fc31484f78f82969c281e0179cb978db5974ea72deb83cd"
+    },
+    {
+      "id": "rill-wayland-owned-popup-subsurface",
+      "category": "wayland",
+      "path": "patches/wayland/0004-rill-wayland-owned-popup-subsurface.patch",
+      "source": "rill-original",
+      "source_ref": "wine-11.23",
+      "source_commit": "f915d95aac99285ad3fc281045c9ef8e535c39f3",
+      "source_path": "dlls/winewayland.drv/window.c",
+      "license": "LGPL-2.1-or-later",
+      "steam_runtime_required": false,
+      "status": "candidate",
+      "summary": "Experimental (inactive by default): preserve owner_hint for frameless owned WS_POPUP windows (no caption/thickframe/sysmenu/appwindow) so winewayland.drv attaches them as WAYLAND_SURFACE_ROLE_SUBSURFACE instead of spawning a second xdg_toplevel that drops fullscreen.",
+      "upstream_commit": null,
+      "sha256": "e67af9f31ebcb5bc71c0b2de0d4c4e99b388c7018d4c012bf74a1abe7a9d7ef9"
     }
   ]
 }
