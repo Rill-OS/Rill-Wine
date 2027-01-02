@@ -79,5 +79,27 @@ Direct X11 drawable inspection (`XGetImage`) on the live hardware-accelerated na
 - This directly matches **DXVK Issue #5053** (*"DXVK + DComp causes graphics rendering to fail"*: `CreateSwapChainForComposition` / `AlphaMode`) and **Wine Bug #58646** (*"Video preview in CapCut covered by black rectangle"*).
 - Wine `11.23` exports `DCompositionCreateDevice{,2,3}` (`dlls/dcomp/device.c`) and `dxgi_factory_CreateSwapChainForComposition` (`dlls/dxgi/factory.c`), while DXVK's Vulkan/DXGI X11 swapchain presentation targets `depth=24` windows (`VK_FORMAT_B8G8R8A8_UNORM` without ARGB X11 window visual / `DXGI_ALPHA_MODE_PREMULTIPLIED` support).
 
+### Exact API Trace (`WINEDEBUG=+dcomp,+dwmapi,fixme+dxgi,warn+x11drv,err+all`)
+Captured in `/tmp/capcut-api-trace.log` on hardware-accelerated native Xorg (`DISPLAY=:1`):
+```
+01d8:fixme:dcomp:DCompositionCreateDevice3 000000DC4FCCF7F0, {5f4633fe-1e08-4cb8-8c75-ce24333f5602}, ...
+04c8:fixme:dcomp:DCompositionCreateDevice3 000000504D6AF700, {5f4633fe-1e08-4cb8-8c75-ce24333f5602}, ...
+
+0424:fixme:dwmapi:DwmEnableBlurBehindWindow 0000000000010234 ...
+0424:fixme:dwmapi:DwmEnableBlurBehindWindow 0000000000020130 ...
+0424:fixme:dwmapi:DwmEnableBlurBehindWindow 00000000000201CE ...
+0424:fixme:dwmapi:DwmEnableBlurBehindWindow 00000000000201E0 ...
+0424:fixme:dwmapi:DwmEnableBlurBehindWindow 000000000009024A ...  (0x1c00016)
+
+0424:fixme:dwmapi:DwmExtendFrameIntoClientArea (000000000002011C, ...) stub
+0424:fixme:dwmapi:DwmExtendFrameIntoClientArea (0000000000020130, ...) stub
+0424:fixme:dwmapi:DwmExtendFrameIntoClientArea (00000000000201E2, ...) stub  (0x1c0000c)
+0424:fixme:dwmapi:DwmExtendFrameIntoClientArea (00000000000301B6, ...) stub  (0x1c00011)
+0424:fixme:dwmapi:DwmExtendFrameIntoClientArea (0000000000080124, ...) stub
+```
+- `xprop -id 0x1c00013` confirms the black `Player` overlay is `_NET_WM_WINDOW_TYPE_DIALOG`, `WM_TRANSIENT_FOR: 0x1c0000c`, `Client accepts input or input focus: False`, `Depth: 24`, `Override Redirect: yes`.
+- Wine `11.23` has **zero** `WS_EX_NOREDIRECTIONBITMAP` handling across `win32u`, `winex11.drv`, and `winewayland.drv`.
+- `DwmEnableBlurBehindWindow` returns `E_NOTIMPL` in `dlls/dwmapi/dwmapi_main.c:163`, and `DwmExtendFrameIntoClientArea` is a stub — so Wine never promotes those windows to an ARGB (`depth=32`) visual.
+
 ## Untested Workflows (Blocked by Preview / Backdrop)
 Video export (H.264/H.265), playback frame-count/AV-sync validation, keyframes/masks/transitions/effects visual verification, and repeated export stability were **not** completed yet because the `Player` preview and `Menu ∨` backdrop block normal editing.
