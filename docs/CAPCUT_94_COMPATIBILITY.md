@@ -147,5 +147,40 @@ Captured in `/tmp/capcut-api-trace.log` on hardware-accelerated native Xorg (`DI
   - No DXVK source checkout is present locally (only the prebuilt `dxvk-3.2.1.tar.gz` release tarball); instrumenting `supportedCompositeAlpha` / selected `compositeAlpha` requires building DXVK from source or a `winevulkan` trace shim.
   - **No speculative patch applied.** `rill-dwm-transparency` remains experimental (`status: "candidate"`).
 
+## Problem A & Problem B Split Root-Cause Findings (No Speculative Patch)
+
+### Problem A: Wine Window Composition (`dummy_parent` + `client_window`)
+- **`0x1c00013` (`1x1`, `ovr=yes`, `_NET_WM_WINDOW_OPACITY(CARDINAL) = 0`) is NOT CapCut's overlay** — it is Wine's own `dummy_parent` (`dlls/winex11.drv/window.c:2299-2317`), intentionally created as a 1x1 override-redirect window with empty XShape and opacity `0`.
+- Its `1920x1080` child `0x1c00018` is a detached `client_window` (`winex11.drv/window.c:2349`, `XReparentWindow(gdi_display, client_window, get_dummy_parent(), 0, 0)`).
+- **`X11DRV_CreateClientSurface` (`dlls/winex11.drv/init.c:433-447`) hardcodes `XVisualInfo visual = default_visual` (`depth=24`) whenever `format == 0` (Vulkan/DXVK)!** Even when `whole_window` is promoted to `argb_visual` (`depth=32`) by `rill-dwm-transparency`, the Vulkan `client_window` child remains **`depth=24`**.
+- `X11DRV_get_physical_device_presentation_support` (`dlls/winex11.drv/vulkan.c:73`) also queries `default_visual.visual->visualid` instead of `argb_visual`.
+
+### Problem B: GPU Transparency & DXGI AlphaMode Matrix (`benchmarks/win32_dxgi_alpha_matrix.c`)
+Tested all combinations with temporary read-only `win32u_vkCreateSwapchainKHR` instrumentation (`RILL_VK_SWAPCHAIN`, subsequently reverted):
+- **Instrumented Vulkan output (DXVK `3.2.1`, `hwnd=0x1005a` promoted to `depth=32` `whole_window`)**:
+  ```
+  RILL_DWM_PROMOTE hwnd=0x1005a x11=1000001 parent=0x10020 owner=(nil) style=0x94000000 ex=0x0 blur=1 frame=0
+  RILL_VK_SWAPCHAIN hwnd=0x1005a fmt=44 cs=0 extent=256x128 supportedAlpha=0x1 selectedAlpha=0x1 old=(nil) res=0
+  ```
+  `supportedAlpha=0x1` = **`VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR` ONLY**, because `vkCreateXlibSurfaceKHR` receives the `depth=24` `client_window` from `X11DRV_CreateClientSurface`!
+
+| API | Requested `AlphaMode` | Windows 11 (MS Docs) | WineD3D | DXVK `3.2.1` |
+|---|---|---|---|---|
+| `CreateSwapChain` | (legacy) | `S_OK`, `ret=IGNORE(3)` | `S_OK`, `ret=IGNORE(3)` | `S_OK`, `ret=IGNORE(3)` |
+| `CreateSwapChainForHwnd` | `UNSPECIFIED(0)` | `S_OK`, `ret=UNSPECIFIED(0)` | `S_OK`, `ret=IGNORE(3)` | `S_OK`, `ret=UNSPECIFIED(0)` |
+| `CreateSwapChainForHwnd` | `IGNORE(3)` | `S_OK`, `ret=IGNORE(3)` | `S_OK`, `ret=IGNORE(3)` | `S_OK`, `ret=IGNORE(3)` |
+| `CreateSwapChainForHwnd` | `PREMULTIPLIED(1)` | `DXGI_ERROR_INVALID_CALL` | `S_OK`, `ret=IGNORE(3)` | `S_OK`, `ret=PREMULTIPLIED(1)` |
+| `CreateSwapChainForHwnd` | `STRAIGHT(2)` | `DXGI_ERROR_INVALID_CALL` | `S_OK`, `ret=IGNORE(3)` | `S_OK`, `ret=STRAIGHT(2)` |
+| `CreateSwapChainForComposition` | `UNSPECIFIED(0)` | `S_OK` | `E_NOTIMPL` | `E_NOTIMPL` |
+| `CreateSwapChainForComposition` | `IGNORE(3)` | `S_OK` | `E_NOTIMPL` | `E_NOTIMPL` |
+| `CreateSwapChainForComposition` | `PREMULTIPLIED(1)` | `S_OK` (alpha-composited) | `E_NOTIMPL` | `E_NOTIMPL` |
+| `CreateSwapChainForComposition` | `STRAIGHT(2)` | `DXGI_ERROR_INVALID_CALL` | `E_NOTIMPL` | `E_NOTIMPL` |
+
+- All three backbuffer test pixels are preserved identically before `Present()` on both WineD3D and DXVK:
+  - `black=(0,0,0,A=255)` (opaque black)
+  - `transp=(0,0,0,A=0)` (fully transparent)
+  - `red50=(128,0,0,A=128)` (premultiplied semi-transparent red)
+- All temporary diagnostic instrumentation has been reverted (`git -C .cache/upstream/wine checkout -- .`) and `build/install/rill-wine-11.23-dwm-diag` deleted. Both `rill-layered-alpha-shapes` and `rill-dwm-transparency` remain inactive (`status: "candidate"`).
+
 ## Untested Workflows (Blocked by Preview / Backdrop)
 Video export (H.264/H.265), playback frame-count/AV-sync validation, keyframes/masks/transitions/effects visual verification, and repeated export stability were **not** completed yet because the `Player` preview and `Menu ∨` backdrop block normal editing.
