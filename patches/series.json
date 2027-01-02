@@ -378,9 +378,9 @@
       "license": "LGPL-2.1-or-later",
       "steam_runtime_required": false,
       "status": "candidate",
-      "summary": "Experimental (inactive by default): preserve owner_hint for frameless owned WS_POPUP windows (no caption/thickframe/sysmenu/appwindow) so winewayland.drv attaches them as WAYLAND_SURFACE_ROLE_SUBSURFACE instead of spawning a second xdg_toplevel that drops fullscreen.",
+      "summary": "Experimental (inactive by default): attach frameless WS_POPUP | WS_EX_TOOLWINDOW overlays (using owner_hint or foreground window fallback when owner_hint is NULL) as WAYLAND_SURFACE_ROLE_SUBSURFACE instead of spawning a second xdg_toplevel that drops fullscreen.",
       "upstream_commit": null,
-      "sha256": "e67af9f31ebcb5bc71c0b2de0d4c4e99b388c7018d4c012bf74a1abe7a9d7ef9"
+      "sha256": "de5155560ea9fd9103ee3d60483c3d929f41a2b5a479fc35faee3b3fab1dd32b"
     }
   ]
 }
