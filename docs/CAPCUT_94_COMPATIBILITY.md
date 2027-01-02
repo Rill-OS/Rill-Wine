@@ -223,7 +223,21 @@ Confirmed with standalone native C probes (**zero Wine, zero DXVK**) on the same
     RILL_VK_WL hwnd=0x7006a dwm=1 fmt=37 cs=0 extent=256x128 supportedAlpha=0x3 origAlpha=0x1 selAlpha=0x2 res=0
     ```
   - Never fakes capabilities; leaves ordinary opaque swapchains at `origAlpha` (`0x1`).
-- **Pending live test**: run `/tmp/cc-wl-dwm` (launches `CapCut.exe` under native Wayland with `rill-wine-11.23-wl-exp` and `RILL_DWM_VK_PREMULTIPLIED=1`) to verify `Player` preview, `Menu ∨` backdrop, transform handles, tooltips, playback, scrubbing, and export.
+- **Live CapCut `9.4.0.4015` test on native Wayland (`/tmp/cc-wl-dwm`, `RILL_DWM_VK_PREMULTIPLIED=1`)**:
+  - **Confirmed native Wayland**: `/proc/<pid>/maps` shows `winewayland.so` (NO `winex11.so`), and `hyprctl clients -j` reports `class='capcut.exe' title='CapCut' xwayland=False`.
+  - **Every single CapCut overlay swapchain promoted cleanly to `PRE_MULTIPLIED` (`selAlpha=0x2`, `res=0`)**:
+    ```text
+    RILL_VK_WL hwnd=0x200e0 dwm=1 fmt=37 cs=0 extent=1920x1147 supportedAlpha=0x3 origAlpha=0x1 selAlpha=0x2 res=0
+    RILL_VK_WL hwnd=0x1018c dwm=1 fmt=37 cs=0 extent=1920x1080 supportedAlpha=0x3 origAlpha=0x1 selAlpha=0x2 res=0
+    RILL_VK_WL hwnd=0x20184 dwm=1 fmt=37 cs=0 extent=100x30    supportedAlpha=0x3 origAlpha=0x1 selAlpha=0x2 res=0
+    RILL_VK_WL hwnd=0x101d0 dwm=1 fmt=37 cs=0 extent=1x1       supportedAlpha=0x3 origAlpha=0x1 selAlpha=0x2 res=0
+    RILL_VK_WL hwnd=0x101d2 dwm=1 fmt=37 cs=0 extent=1x1       supportedAlpha=0x3 origAlpha=0x1 selAlpha=0x2 res=0
+    RILL_VK_WL hwnd=0x101ce dwm=1 fmt=37 cs=0 extent=1920x1079 supportedAlpha=0x3 origAlpha=0x1 selAlpha=0x2 res=0
+    RILL_VK_WL hwnd=0x10220 dwm=1 fmt=37 cs=0 extent=1920x1079 supportedAlpha=0x3 origAlpha=0x1 selAlpha=0x2 res=0
+    ```
+  - **Visual result**: **the black rectangle covering CapCut's `Player` video preview is COMPLETELY GONE** — the full-color decoded video frame renders cleanly inside the editor!
+  - **Separate remaining issue observed**: CapCut's window was tiled to `1908x1028` (`at=[2566, 406]`) while its internal swapchain stayed `1920x1079` (`winewayland.drv` geometry/scaling/resize mismatch against tiled Wayland windows), clipping the top-left edge and revealing a white background surface behind/beside it.
+  - Both `0002-rill-dwm-transparency.patch` and `0002-rill-dwm-vk-premultiplied.patch` remain experimental (`status: "candidate"`) pending `Menu ∨`, playback, scrubbing, export, and resize verification.
 
 ## Untested Workflows (Blocked by Preview / Backdrop)
 Video export (H.264/H.265), playback frame-count/AV-sync validation, keyframes/masks/transitions/effects visual verification, and repeated export stability were **not** completed yet because the `Player` preview and `Menu ∨` backdrop block normal editing.
