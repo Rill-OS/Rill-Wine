@@ -26,3 +26,30 @@ index 557b8b9..63c678c 100644
  
      return rect;
  }
+diff --git a/dlls/winewayland.drv/wayland_surface.c b/dlls/winewayland.drv/wayland_surface.c
+index 9b6bcb5..d6032fd 100644
+--- a/dlls/winewayland.drv/wayland_surface.c
++++ b/dlls/winewayland.drv/wayland_surface.c
+@@ -858,8 +858,20 @@ static void wayland_surface_reconfigure_subsurface(struct wayland_surface *surfa
+     if ((owner_surface = owner_data->wayland_surface))
+     {
+         RECT rect = surface->window.rect;
+-
+-        OffsetRect(&rect, -owner_surface->window.rect.left, -owner_surface->window.rect.top);
++        int ox = owner_surface->window.rect.left;
++        int oy = owner_surface->window.rect.top;
++
++        /* Match get_client_surface_rects() guard: if owner_surface->window.rect retains
++         * a stale pre-maximize origin (e.g. (320,180)) while the window origin is (0,0),
++         * subtracting it shifts child subsurfaces negative (e.g. (553,79)->(233,-101)). */
++        if ((owner_surface->current.state & (WAYLAND_SURFACE_CONFIG_STATE_MAXIMIZED |
++                                             WAYLAND_SURFACE_CONFIG_STATE_FULLSCREEN)) &&
++            (ox > 0 || oy > 0))
++        {
++            ox = 0;
++            oy = 0;
++        }
++        OffsetRect(&rect, -ox, -oy);
+         rect = map_rect_to_surface(surface, rect);
+ 
+         TRACE("hwnd=%p rect=%s\n", surface->hwnd, wine_dbgstr_rect(&rect));

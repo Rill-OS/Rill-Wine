@@ -359,13 +359,13 @@
       "source": "rill-original",
       "source_ref": "wine-11.23",
       "source_commit": "f915d95aac99285ad3fc281045c9ef8e535c39f3",
-      "source_path": "dlls/win32u/window.c",
+      "source_path": "dlls/win32u/window.c,dlls/winewayland.drv/wayland_surface.c",
       "license": "LGPL-2.1-or-later",
       "steam_runtime_required": false,
       "status": "candidate",
-      "summary": "Experimental (inactive by default): clamp negative (client - visible) origin offset in get_client_surface_rects() when toplevel client/visible rects desync on Wayland (fixes (-320,-180) and (-1114,-612) subsurface shift).",
+      "summary": "Experimental (inactive by default): guard against desynced pre-maximize toplevel origin (320,180) in both get_client_surface_rects() and wayland_surface_reconfigure_subsurface() so client and child overlay subsurfaces align pixel-for-pixel.",
       "upstream_commit": null,
-      "sha256": "260e4d9cc745d95e76ecc05c6a2fb90228239e23071c7dd4d7bdd6457ed6b38b"
+      "sha256": "22b3e7d7bac5127bc756c3f6661d6939572e0bf546b8dbc499c3da0e5f1d5db0"
     }
   ]
 }
